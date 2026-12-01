@@ -30,7 +30,9 @@ The two halves are separate programs with separate toolchains. A change belongs 
 
 ### Language
 
-- All user-facing output is English. Keep Indonesian day names as accepted input only.
+- User-facing copy is Indonesian mixed with established English terms: keep English for product and technical vocabulary the user already sees in the portal or the Panel, such as `login`, `token`, `scheduler`, `dashboard`, `history`, `settings`, and status values like `PRESENT`, `APPROVED`, `ON_LEAVE`.
+- Log tags stay English: `[OK]`, `[FAIL]`, `[SKIP]`, `[WARN]`, `[REMIND]`.
+- Keep Indonesian day names as accepted input and as display text.
 
 ---
 
