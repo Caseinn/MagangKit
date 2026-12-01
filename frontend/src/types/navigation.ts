@@ -1,0 +1,10 @@
+export type NavigationView =
+  | 'auto-attendance'
+  | 'auto-reminder'
+  | 'curriculum'
+  | 'dashboard'
+  | 'evaluation'
+  | 'history'
+  | 'profile'
+  | 'settings'
+  | 'stipend'
