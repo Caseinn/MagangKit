@@ -1,0 +1,684 @@
+"""Command handlers for attendance, history, development, and diagnostics."""
+
+import json
+from datetime import date as Date
+
+from app.auth.credentials import get_password, get_username
+from app.config import settings
+from app.models.attendance import Account, AttendanceService, current_period
+from app.models.development import DevelopmentService
+from app.models.holiday import Holiday, HolidayService
+from app.utils.log import log
+from app.utils.net import network_guard, with_retry
+from app.utils.telegram import log_notify, notify
+from app.utils.time import date_str, now_wib, parse_time, today_str
+
+DAY_ALIAS = {
+    "senin": 0,
+    "monday": 0,
+    "selasa": 1,
+    "tuesday": 1,
+    "rabu": 2,
+    "wednesday": 2,
+    "kamis": 3,
+    "thursday": 3,
+    "jumat": 4,
+    "friday": 4,
+    "sabtu": 5,
+    "saturday": 5,
+    "minggu": 6,
+    "sunday": 6,
+}
+
+STATE_LABEL = {
+    "PRESENT": "Hadir",
+    "ON_LEAVE": "Izin",
+    "APPROVED": "Disetujui",
+    "SUBMITTED": "Menunggu",
+    "PAYMENT_DUE": "Siap dibayar",
+}
+
+
+def _day_index(name: str) -> int | None:
+    """Return the weekday index for a day name, accepting Indonesian or English.
+
+    The server reports off days in English (``"SATURDAY"``) while the Portal
+    and most conversations use Indonesian, so both spellings map to the same
+    weekday.
+
+    Args:
+        name: Day name from the account profile.
+
+    Returns:
+        Weekday index with Monday as 0, or None when the name is unknown.
+    """
+    return DAY_ALIAS.get(name.strip().casefold())
+
+
+def _label(value: str) -> str:
+    """Return a display label for an API status value.
+
+    Args:
+        value: Raw status from the API.
+
+    Returns:
+        Human-readable label, falling back to the raw value.
+    """
+    return STATE_LABEL.get(value, value)
+
+
+def _matches_off_day(index: int, account: Account) -> bool:
+    """Report whether a weekday index appears in the account off days.
+
+    Args:
+        index: Weekday index with Monday as 0.
+        account: Profile carrying the server-defined workweek.
+
+    Returns:
+        ``True`` when the weekday is one of the account off days.
+    """
+    return any(_day_index(name) == index for name in account.off_days)
+
+
+def is_off_day(account: Account) -> bool:
+    """Report whether today is one of the account's off days.
+
+    Args:
+        account: Profile carrying the server-defined workweek.
+
+    Returns:
+        ``True`` when today's weekday appears in the account off days.
+    """
+    return _matches_off_day(now_wib().weekday(), account)
+
+
+def invalid_reminder_times() -> list[str]:
+    """Return ``REMINDER_TIMES`` entries that are not valid ``HH:MM``.
+
+    Returns:
+        The invalid entries, or an empty list when every entry parses.
+    """
+    bad = []
+    for raw in settings.reminder_times.split(","):
+        value = raw.strip()
+        if value and parse_time(value) is None:
+            bad.append(value)
+    return bad
+
+
+def holiday_service() -> HolidayService:
+    """Return a holiday service.
+
+    Returns:
+        A new service that fetches and caches the holiday calendar.
+    """
+    return HolidayService()
+
+
+def find_holiday(holidays: HolidayService, date: str, province_code: str = "") -> Holiday | None:
+    """Return the holiday on a date, or None. Never raises.
+
+    A holiday calendar is a convenience, not a requirement, so a failure to
+    reach the API is logged and attendance still proceeds.
+
+    Args:
+        holidays: Holiday service.
+        date: Date in ``YYYY-MM-DD`` format.
+        province_code: Province code used to match regional holidays.
+
+    Returns:
+        The applicable holiday, or None.
+    """
+    try:
+        return holidays.find(date, province_code)
+    except Exception as exc:
+        log(f"[WARN] Gagal membaca daftar libur, absen tetap dilanjutkan: {exc}")
+        return None
+
+
+def skip_reason(account: Account) -> str | None:
+    """Return why today is skipped, or None when today is a workday.
+
+    Args:
+        account: Profile carrying the off days and province code.
+
+    Returns:
+        The skip reason, or None.
+    """
+    if is_off_day(account):
+        return "Hari ini libur"
+    holiday = find_holiday(holiday_service(), today_str(), account.province_code)
+    if holiday:
+        return f"{holiday.date} hari libur: {holiday.name}"
+    return None
+
+
+def validate_env() -> bool:
+    """Check that the required settings are present.
+
+    Returns:
+        ``True`` when every required setting is filled, otherwise ``False``
+        after logging the missing keys.
+    """
+    missing = []
+    if not get_username() or not get_password():
+        missing.append("SIAPKERJA_USERNAME/SIAPKERJA_PASSWORD")
+    if not settings.activity_log:
+        missing.append("ACTIVITY_LOG")
+    if not settings.lesson_learned:
+        missing.append("LESSON_LEARNED")
+    if not settings.obstacles:
+        missing.append("OBSTACLES")
+    if missing:
+        log(f"[FAIL] Variabel berikut wajib diisi di .env: {', '.join(missing)}")
+        return False
+    return True
+
+
+def _texts() -> dict[str, str]:
+    """Return the daily log text from settings."""
+    return {
+        "activity_log": settings.activity_log,
+        "lesson_learned": settings.lesson_learned,
+        "obstacles": settings.obstacles,
+    }
+
+
+def _print_json(payload) -> None:
+    """Print a payload as indented JSON."""
+    log(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+
+
+@network_guard
+def cmd_absen(svc: AttendanceService) -> int:
+    """Send attendance for today.
+
+    Args:
+        svc: Authenticated attendance service.
+
+    Returns:
+        ``0`` on success or a skip, ``1`` on failure.
+    """
+    if not validate_env():
+        notify("[FAIL] Konfigurasi tidak lengkap. Cek absen.log untuk detail.")
+        return 1
+    account = svc.me()
+    reason = skip_reason(account)
+    if reason:
+        log(f"[SKIP] {reason}. Absen dilewati.")
+        return 0
+    if svc.get_log(today_str()):
+        log_notify("[OK] Sudah absen hari ini.")
+        return 0
+    try:
+        with_retry(
+            "Absen",
+            lambda: svc.clock_in(today_str(), account, _texts()),
+        )
+    except Exception as exc:
+        if getattr(exc, "status_code", None) == 409:
+            log_notify("[OK] Sudah absen hari ini.")
+            return 0
+        log_notify(f"[FAIL] {exc}")
+        return 1
+    log_notify(f"[OK] Absen {today_str()} berhasil terkirim.")
+    return 0
+
+
+@network_guard
+def cmd_remind(svc: AttendanceService) -> int:
+    """Send a Telegram reminder when today's attendance is still missing.
+
+    Args:
+        svc: Authenticated attendance service.
+
+    Returns:
+        ``0`` on success or a skip, ``1`` on failure.
+    """
+    account = svc.me()
+    reason = skip_reason(account)
+    if reason:
+        log(f"[SKIP] {reason}. Pengingat dilewati.")
+        return 0
+    if svc.get_log(today_str()):
+        log(f"[OK] Sudah absen pada {today_str()}. Pengingat tidak dikirim.")
+        return 0
+    log_notify(
+        f"[REMIND] Belum absen MagangHub untuk {today_str()} "
+        f"(pukul {now_wib().strftime('%H:%M')} WIB). Segera kirim absen hari ini."
+    )
+    return 0
+
+
+def cmd_dry_run() -> int:
+    """Show the payload that ``absen`` would send, without submitting it.
+
+    Returns:
+        ``0`` on success, ``1`` when configuration is incomplete or login fails.
+    """
+    if not validate_env():
+        return 1
+    try:
+        account = AttendanceService().me()
+    except Exception as exc:
+        log(f"[FAIL] Login gagal: {exc}")
+        return 1
+    _print_json(AttendanceService.attendance_payload(today_str(), account, _texts()))
+    return 0
+
+
+@network_guard
+def cmd_status(svc: AttendanceService, days: int = 1) -> int:
+    """Show attendance status.
+
+    Args:
+        svc: Authenticated attendance service.
+        days: How many days back to show. One means the detailed today view.
+
+    Returns:
+        ``0`` on success, ``1`` on failure.
+    """
+    account = svc.me()
+    if days == 1:
+        entry = svc.get_log(today_str())
+        if not entry:
+            reason = skip_reason(account)
+            if reason:
+                log(reason)
+                return 0
+            log(f"Belum ada absen pada {today_str()}")
+            return 0
+        log(f"Status: {entry.date}")
+        log(f"  Aktivitas:  {entry.activity_log or 'tidak tercatat'}")
+        log(f"  Pelajaran:  {entry.lesson_learned or 'tidak tercatat'}")
+        log(f"  Kendala:    {entry.obstacles or 'tidak tercatat'}")
+        log(f"  Status:     {_label(entry.state or '')}")
+        return 0
+
+    start = date_str(days - 1)
+    end = today_str()
+    logs = {entry.date: entry for entry in svc.list_logs(start, end)}
+    attendances = {record.date: record for record in svc.list_attendances(start, end)}
+    holidays = holiday_service()
+
+    for ago in range(days):
+        day = date_str(ago)
+        if day in logs:
+            state = _label(logs[day].state or "")
+            log(f"[OK] {day}  Hadir ({state})")
+        elif day in attendances and attendances[day].is_leave:
+            log(f"[OK] {day}  Izin")
+        else:
+            holiday = find_holiday(holidays, day, account.province_code)
+            if holiday:
+                log(f"[OK] {day}  Libur: {holiday.name}")
+            else:
+                log(f"[OK] {day}  Tidak Hadir")
+    return 0
+
+
+@network_guard
+def cmd_history(svc: AttendanceService, days: int = 30, as_json: bool = False) -> int:
+    """Show a day-by-day attendance history.
+
+    Attendance records and daily logs are joined so an approved leave day is
+    reported as leave rather than as a missed day.
+
+    Args:
+        svc: Authenticated attendance service.
+        days: How many days back to include.
+        as_json: Emit JSON instead of plain lines.
+
+    Returns:
+        ``0`` on success, ``1`` on failure.
+    """
+    account = svc.me()
+    start = date_str(days - 1)
+    end = today_str()
+    logs = {entry.date: entry for entry in svc.list_logs(start, end)}
+    attendances = {record.date: record for record in svc.list_attendances(start, end)}
+
+    holidays: dict[str, str] = {}
+    try:
+        for holiday in holiday_service().list_holidays():
+            if start <= holiday.date <= end and holiday.applies_to(account.province_code):
+                holidays[holiday.date] = holiday.name
+    except Exception as exc:
+        log(f"[WARN] Gagal membaca daftar libur: {exc}")
+
+    rows = []
+    for ago in range(days):
+        day = date_str(ago)
+        record = attendances.get(day)
+        entry = logs.get(day)
+        if entry:
+            state = "present"
+        elif record and record.is_leave:
+            state = "leave"
+        elif day in holidays:
+            state = "holiday"
+        elif _is_off_day_name(day, account):
+            state = "off_day"
+        else:
+            state = "absent"
+        rows.append(
+            {
+                "date": day,
+                "state": state,
+                "approval": record.approval_status if record else "",
+                "clock_in": entry.clock_in if entry else None,
+                "leave_reason": record.leave_reason if record else None,
+                "holiday": holidays.get(day),
+                "activity_log": entry.activity_log if entry else None,
+                "lesson_learned": entry.lesson_learned if entry else None,
+                "obstacles": entry.obstacles if entry else None,
+            }
+        )
+
+    if as_json:
+        _print_json(rows)
+        return 0
+
+    for row in rows:
+        note = ""
+        if row["state"] == "holiday":
+            note = f"Libur: {row['holiday']}"
+        elif row["state"] == "leave":
+            note = "Izin"
+        elif row["state"] == "off_day":
+            note = "Libur"
+        elif row["state"] == "present":
+            note = "Hadir"
+        elif row["state"] == "absent":
+            note = "Tidak Hadir"
+        log(f"[OK] {row['date']}  {note}")
+    return 0
+
+
+def _is_off_day_name(day: str, account: Account) -> bool:
+    """Report whether a date falls on one of the account's off days.
+
+    Args:
+        day: Date in ``YYYY-MM-DD`` format.
+        account: Profile carrying the server-defined workweek.
+
+    Returns:
+        ``True`` when the date's weekday appears in the account off days.
+    """
+    index = Date.fromisoformat(day).weekday()
+    return _matches_off_day(index, account)
+
+
+@network_guard
+def cmd_me(svc: AttendanceService, as_json: bool = False) -> int:
+    """Show the authenticated participant's profile.
+
+    Args:
+        svc: Authenticated attendance service.
+        as_json: Emit JSON instead of plain lines.
+
+    Returns:
+        ``0`` on success, ``1`` on failure.
+    """
+    account = svc.me()
+    if as_json:
+        _print_json(
+            {
+                "id": account.id,
+                "name": account.name,
+                "email": account.email,
+                "job_role": account.job_role,
+                "company": account.company,
+                "company_address": account.company_address,
+                "mentor_name": account.mentor_name,
+                "mentor_email": account.mentor_email,
+                "photo_url": account.photo_url,
+                "batch_name": account.batch_name,
+                "off_days": account.off_days,
+                "start_date": account.start_date,
+                "end_date": account.end_date,
+                "location": account.location_label,
+                "latitude": account.latitude,
+                "longitude": account.longitude,
+                "province_code": account.province_code,
+                "province_name": account.province_name,
+                "active": account.active,
+            }
+        )
+        return 0
+    log(f"Nama:      {account.name}")
+    log(f"Email:     {account.email}")
+    log(f"Peran:     {account.job_role}")
+    log(f"Perusahaan:{' ' if not account.company else ''}{account.company}")
+    log(f"Alamat:    {account.company_address}")
+    log(f"Mentor:    {account.mentor_name} <{account.mentor_email}>")
+    log(f"Batch:     {account.batch_name}")
+    log(f"Periode:   {account.start_date} s/d {account.end_date}")
+    log(f"Lokasi:    {account.location_label} ({account.latitude}, {account.longitude})")
+    log(f"Hari libur:{' ' if not account.off_days else ''}{', '.join(account.off_days)}")
+    log(f"Aktif:     {'Ya' if account.active else 'Tidak'}")
+    return 0
+
+
+@network_guard
+def cmd_curriculum(svc: AttendanceService, as_json: bool = False) -> int:
+    """Show the internship curriculum across every period.
+
+    Args:
+        svc: Authenticated attendance service.
+        as_json: Emit JSON instead of plain lines.
+
+    Returns:
+        ``0`` on success, ``1`` on failure.
+    """
+    account = svc.me()
+    periods = DevelopmentService().all_curriculums(account)
+    if as_json:
+        _print_json(
+            {
+                "account": account.id,
+                "periods": [
+                    {
+                        "start_date": period.start_date,
+                        "end_date": period.end_date,
+                        "month_number": period.month_number,
+                        "report_state": period.report_state,
+                        "materials": [
+                            {
+                                "id": material.id,
+                                "subject": material.subject,
+                                "description": material.description,
+                                "type": material.type,
+                                "sequence": material.sequence,
+                            }
+                            for material in period.materials
+                        ],
+                    }
+                    for period in periods
+                ],
+            }
+        )
+        return 0
+    for period in periods:
+        log(
+            f"Periode {period.month_number}: {period.start_date} s/d {period.end_date}"
+            f"  (laporan: {period.report_state or 'belum'})"
+        )
+        for material in period.materials:
+            log(f"  - {material.subject} [{material.type}]")
+    return 0
+
+
+@network_guard
+def cmd_reports(svc: AttendanceService, as_json: bool = False) -> int:
+    """Show monthly mentor evaluations.
+
+    Args:
+        svc: Authenticated attendance service.
+        as_json: Emit JSON instead of plain lines.
+
+    Returns:
+        ``0`` on success, ``1`` on failure.
+    """
+    account = svc.me()
+    reports = DevelopmentService().monthly_reports(account)
+    if as_json:
+        _print_json(
+            [
+                {
+                    "start_date": report.start_date,
+                    "end_date": report.end_date,
+                    "state": report.state,
+                    "mentor_feedback": report.mentor_feedback,
+                    "grades": report.grades,
+                    "curriculum_grades": [
+                        {"subject": grade.subject, "grade": grade.grade}
+                        for grade in report.curriculum_grades
+                    ],
+                }
+                for report in reports
+            ]
+        )
+        return 0
+    for report in reports:
+        log(f"Periode {report.start_date} s/d {report.end_date}  ({report.state})")
+        log(f"  Mentor: {report.mentor_feedback or 'tidak ada catatan'}")
+        for aspect, grade in report.grades.items():
+            if grade:
+                log(f"  {aspect.replace('_', ' ').title()}: {grade}")
+        for grade in report.curriculum_grades:
+            log(f"  Kurikulum - {grade.subject}: {grade.grade}")
+    return 0
+
+
+@network_guard
+def cmd_stipend(svc: AttendanceService, period: str = "", as_json: bool = False) -> int:
+    """Show allowance claims and the readiness of the next claim.
+
+    The portal calls this uang saku; the Panel calls it stipend.
+
+    Args:
+        svc: Authenticated attendance service.
+        period: Period start date in ``YYYY-MM-DD`` format. Empty means every
+            claim plus the readiness of the current period.
+        as_json: Emit JSON instead of plain lines.
+
+    Returns:
+        ``0`` on success, ``1`` on failure.
+    """
+    account = svc.me()
+    service = DevelopmentService()
+    claims = service.claims(period)
+
+    readiness = None
+    if not period:
+        active = current_period(account)
+        if active:
+            readiness = service.readiness(account, active["start_date"])
+
+    if as_json:
+        payload = {
+            "claims": [
+                {
+                    "period_start": claim.period_start,
+                    "period_end": claim.period_end,
+                    "result": claim.result,
+                    "total_working_days": claim.total_working_days,
+                    "payable_days": claim.payable_days,
+                    "present_days": claim.present_days,
+                    "missing_days": claim.missing_days,
+                    "absent_days": claim.absent_days,
+                }
+                for claim in claims
+            ],
+            "readiness": None,
+        }
+        if readiness is not None:
+            payload["readiness"] = {
+                "period_start": readiness.period_start,
+                "period_end": readiness.period_end,
+                "ready": readiness.ready,
+                "window": {
+                    "opens_at": readiness.window.opens_at,
+                    "closes_at": readiness.window.closes_at,
+                    "is_open": readiness.window.is_open,
+                },
+                "blockers": [
+                    {"code": blocker.code, "message": blocker.message, "dates": blocker.dates}
+                    for blocker in readiness.blockers
+                ],
+            }
+        _print_json(payload)
+        return 0
+
+    for claim in claims:
+        log(
+            f"{claim.period_start} s/d {claim.period_end}  {_label(claim.result)}  "
+            f"hadir {claim.present_days}/{claim.total_working_days}"
+        )
+    if readiness is not None:
+        log(
+            f"Siap diajukan: {'Ya' if readiness.ready else 'Belum'} "
+            f"({readiness.period_start} s/d {readiness.period_end})"
+        )
+        log(f"  Jendela: {readiness.window.opens_at} s/d {readiness.window.closes_at}")
+        for blocker in readiness.blockers:
+            log(f"  - {blocker.message}")
+    return 0
+
+
+def cmd_doctor() -> int:
+    """Run setup self-checks.
+
+    Returns:
+        ``0`` when every check passes, ``1`` otherwise.
+    """
+    failed = 0
+
+    if validate_env():
+        log("[OK] Variabel wajib lengkap.")
+    else:
+        failed += 1
+
+    bad_times = invalid_reminder_times()
+    if not bad_times:
+        log("[OK] Jam pengingat di REMINDER_TIMES valid.")
+    else:
+        log(f"[FAIL] Jam pengingat tidak valid: {', '.join(bad_times)}")
+        failed += 1
+
+    account = None
+    try:
+        svc = AttendanceService()
+        svc.login()
+        account = svc.me()
+        log(f"[OK] Login berhasil sebagai {account.name}.")
+    except Exception as exc:
+        log(f"[FAIL] Login gagal: {exc}")
+        failed += 1
+
+    if account is not None:
+        try:
+            total = len(holiday_service().list_holidays())
+            log(f"[OK] Daftar libur terbaca: {total} entri.")
+        except Exception as exc:
+            log(f"[WARN] Daftar libur tidak terbaca, absen tetap berjalan: {exc}")
+        try:
+            periods = DevelopmentService().all_curriculums(account)
+            log(f"[OK] Kurikulum terbaca: {len(periods)} periode.")
+        except Exception as exc:
+            log(f"[WARN] Kurikulum tidak terbaca: {exc}")
+
+    if settings.telegram_bot_token and settings.telegram_chat_id:
+        notify("Notifikasi Telegram aktif. (Pesan tes dari doctor.)")
+        log("[OK] Pesan tes terkirim, cek HP Anda.")
+    else:
+        log("[SKIP] Notifikasi Telegram belum dikonfigurasi.")
+
+    log("[SKIP] Pemeriksaan scheduler dilakukan oleh Panel.")
+
+    if failed:
+        log(f"[FAIL] Doctor: {failed} pemeriksaan gagal.")
+        return 1
+    log("[OK] Doctor: semua pemeriksaan lolos.")
+    return 0
