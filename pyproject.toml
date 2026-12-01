@@ -26,3 +26,6 @@ select = ["E", "W", "F", "I", "UP", "B", "D"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"backend/tests/**" = ["D"]
