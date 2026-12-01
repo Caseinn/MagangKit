@@ -2,10 +2,16 @@
 
 import json
 from datetime import date as Date
+from datetime import timedelta
 
 from app.auth.credentials import get_password, get_username
 from app.config import settings
-from app.models.attendance import Account, AttendanceService, current_period
+from app.models.attendance import (
+    Account,
+    AttendanceService,
+    current_period,
+    internship_periods,
+)
 from app.models.development import DevelopmentService
 from app.models.holiday import Holiday, HolidayService
 from app.utils.log import log
@@ -317,6 +323,76 @@ def cmd_status(svc: AttendanceService, days: int = 1) -> int:
     return 0
 
 
+def _joined_rows(svc: AttendanceService, account: Account, start: str, end: str) -> list[dict]:
+    """Join daily logs and attendance records into one row per day.
+
+    A day is reported as leave when the attendance record says so, so an
+    approved leave never shows up as a missed day. The attendance record's
+    ``created_at`` is the only timestamp the portal keeps for a submission;
+    ``DailyLog.clock_in`` is null on every real day.
+
+    Args:
+        svc: Authenticated attendance service.
+        account: Profile carrying the workweek and province code.
+        start: First date in ``YYYY-MM-DD`` format, inclusive.
+        end: Last date in ``YYYY-MM-DD`` format, inclusive.
+
+    Returns:
+        One entry per day from ``end`` back to ``start``, newest first.
+    """
+    logs = {entry.date: entry for entry in svc.list_logs(start, end)}
+    attendances = {record.date: record for record in svc.list_attendances(start, end)}
+
+    holidays: dict[str, Holiday] = {}
+    try:
+        for holiday in holiday_service().list_holidays():
+            if start <= holiday.date <= end and holiday.applies_to(account.province_code):
+                holidays[holiday.date] = holiday
+    except Exception as exc:
+        log(f"[WARN] Gagal membaca daftar libur: {exc}")
+
+    rows = []
+    today = today_str()
+    current = Date.fromisoformat(end)
+    first = Date.fromisoformat(start)
+    while current >= first:
+        day = current.isoformat()
+        record = attendances.get(day)
+        entry = logs.get(day)
+        holiday = holidays.get(day)
+        if entry:
+            state = "present"
+        elif record and record.is_leave:
+            state = "leave"
+        elif holiday:
+            state = "holiday"
+        elif _is_off_day_name(day, account):
+            state = "off_day"
+        elif day > today:
+            state = "future"
+        elif day == today:
+            state = "not_yet"
+        else:
+            state = "absent"
+        rows.append(
+            {
+                "date": day,
+                "state": state,
+                "approval": record.approval_status if record else "",
+                "clock_in": entry.clock_in if entry else None,
+                "created_at": record.created_at if record else None,
+                "leave_reason": record.leave_reason if record else None,
+                "holiday": holiday.name if holiday else None,
+                "holiday_scope": (holiday.scope.upper() or "NATIONAL") if holiday else None,
+                "activity_log": entry.activity_log if entry else None,
+                "lesson_learned": entry.lesson_learned if entry else None,
+                "obstacles": entry.obstacles if entry else None,
+            }
+        )
+        current -= timedelta(days=1)
+    return rows
+
+
 @network_guard
 def cmd_history(svc: AttendanceService, days: int = 30, as_json: bool = False) -> int:
     """Show a day-by-day attendance history.
@@ -333,47 +409,7 @@ def cmd_history(svc: AttendanceService, days: int = 30, as_json: bool = False) -
         ``0`` on success, ``1`` on failure.
     """
     account = svc.me()
-    start = date_str(days - 1)
-    end = today_str()
-    logs = {entry.date: entry for entry in svc.list_logs(start, end)}
-    attendances = {record.date: record for record in svc.list_attendances(start, end)}
-
-    holidays: dict[str, str] = {}
-    try:
-        for holiday in holiday_service().list_holidays():
-            if start <= holiday.date <= end and holiday.applies_to(account.province_code):
-                holidays[holiday.date] = holiday.name
-    except Exception as exc:
-        log(f"[WARN] Gagal membaca daftar libur: {exc}")
-
-    rows = []
-    for ago in range(days):
-        day = date_str(ago)
-        record = attendances.get(day)
-        entry = logs.get(day)
-        if entry:
-            state = "present"
-        elif record and record.is_leave:
-            state = "leave"
-        elif day in holidays:
-            state = "holiday"
-        elif _is_off_day_name(day, account):
-            state = "off_day"
-        else:
-            state = "absent"
-        rows.append(
-            {
-                "date": day,
-                "state": state,
-                "approval": record.approval_status if record else "",
-                "clock_in": entry.clock_in if entry else None,
-                "leave_reason": record.leave_reason if record else None,
-                "holiday": holidays.get(day),
-                "activity_log": entry.activity_log if entry else None,
-                "lesson_learned": entry.lesson_learned if entry else None,
-                "obstacles": entry.obstacles if entry else None,
-            }
-        )
+    rows = _joined_rows(svc, account, date_str(days - 1), today_str())
 
     if as_json:
         _print_json(rows)
@@ -392,6 +428,203 @@ def cmd_history(svc: AttendanceService, days: int = 30, as_json: bool = False) -
         elif row["state"] == "absent":
             note = "Tidak Hadir"
         log(f"[OK] {row['date']}  {note}")
+    return 0
+
+
+def _dashboard_summary(rows: list[dict], period: dict) -> dict:
+    """Count attendance states over one internship period.
+
+    Args:
+        rows: Joined day rows covering at least the period.
+        period: Period with ``start_date``, ``end_date``, and ``month_number``.
+
+    Returns:
+        Totals for the period, excluding off days and holidays from the
+        working-day denominator.
+    """
+    inside = [row for row in rows if period["start_date"] <= row["date"] <= period["end_date"]]
+    present = sum(1 for row in inside if row["state"] == "present")
+    leave = sum(1 for row in inside if row["state"] == "leave")
+    absent = sum(1 for row in inside if row["state"] == "absent")
+    return {
+        "month_number": period["month_number"],
+        "start_date": period["start_date"],
+        "end_date": period["end_date"],
+        "present_days": present,
+        "leave_days": leave,
+        "absent_days": absent,
+        "total_days": present + leave + absent,
+        "off_days": sum(1 for row in inside if row["state"] == "off_day"),
+        "holiday_days": sum(1 for row in inside if row["state"] == "holiday"),
+    }
+
+
+@network_guard
+def readiness_issues() -> list[dict]:
+    """Return the setup problems that would block an automatic run.
+
+    Only checks the engine can answer are included. The scheduler state belongs
+    to the Panel, which reads it from the operating system directly.
+
+    Returns:
+        Issues with ``key`` and ``message``, empty when setup is complete.
+    """
+    issues: list[dict] = []
+    if not get_username() or not get_password():
+        issues.append(
+            {
+                "key": "credentials",
+                "message": "Kredensial SiapKerja belum diisi",
+            }
+        )
+    if not (settings.activity_log and settings.lesson_learned and settings.obstacles):
+        issues.append(
+            {
+                "key": "daily_log",
+                "message": "Teks Aktivitas Harian masih kosong",
+            }
+        )
+    bad_times = invalid_reminder_times()
+    if bad_times:
+        issues.append(
+            {
+                "key": "reminder_times",
+                "message": f"Jam pengingat tidak valid: {', '.join(bad_times)}",
+            }
+        )
+    if not (settings.telegram_bot_token and settings.telegram_chat_id):
+        issues.append(
+            {
+                "key": "telegram",
+                "message": "Notifikasi Telegram belum dikonfigurasi",
+            }
+        )
+    return issues
+
+
+def cmd_dashboard(svc: AttendanceService, as_json: bool = False) -> int:
+    """Show everything the Ringkasan screen needs in one payload.
+
+    Args:
+        svc: Authenticated attendance service.
+        as_json: Emit JSON instead of plain lines.
+
+    Returns:
+        ``0`` on success, ``1`` on failure.
+    """
+    account = svc.me()
+    period = current_period(account)
+    if period is None:
+        log("[FAIL] Periode magang tidak ditemukan pada profil.")
+        return 1
+
+    rows = _joined_rows(svc, account, period["start_date"], today_str())
+    summary = _dashboard_summary(rows, period)
+
+    today_row = next((row for row in rows if row["date"] == today_str()), None)
+    skip = skip_reason(account)
+    submitted = bool(today_row and today_row["state"] == "present")
+    issues = readiness_issues()
+    payload = {
+        "today": {
+            "date": today_str(),
+            "state": today_row["state"] if today_row else ("not_yet" if not skip else "off_day"),
+            "created_at": today_row["created_at"] if today_row else None,
+            "skip_reason": skip,
+            "can_absen": skip is None and not submitted,
+        },
+        "summary": summary,
+        "recent": rows[:5],
+        "pending": {
+            "count": sum(1 for row in rows if row["approval"] == "SUBMITTED"),
+            "earliest_date": next(
+                (row["date"] for row in reversed(rows) if row["approval"] == "SUBMITTED"),
+                None,
+            ),
+        },
+        "readiness": {
+            "ready": not issues,
+            "issues": issues,
+        },
+        "clock_in_time": settings.clock_in_time,
+    }
+
+    if as_json:
+        _print_json(payload)
+        return 0
+
+    log(f"Ringkasan {period['start_date']} s/d {period['end_date']}")
+    log(
+        f"  Hadir {summary['present_days']} · Izin {summary['leave_days']} · "
+        f"Tidak Hadir {summary['absent_days']} dari {summary['total_days']} hari kerja"
+    )
+    log(f"  Menunggu persetujuan: {payload['pending']['count']} hari")
+    return 0
+
+
+def _calendar_payload(rows: list[dict], periods: list[dict], active: dict) -> dict:
+    """Shape the Riwayat calendar payload for one internship period.
+
+    Args:
+        rows: Joined day rows covering the whole internship.
+        periods: Every internship period in chronological order.
+        active: The period the calendar shows.
+
+    Returns:
+        The active period, every period label, the account workweek, and the
+        active period's day rows in chronological order.
+    """
+    inside = [row for row in rows if active["start_date"] <= row["date"] <= active["end_date"]]
+    return {
+        "active_period": active["start_date"],
+        "periods": [
+            {
+                "start_date": period["start_date"],
+                "end_date": period["end_date"],
+                "month_number": period["month_number"],
+            }
+            for period in periods
+        ],
+        "rows": list(reversed(inside)),
+    }
+
+
+@network_guard
+def cmd_calendar(svc: AttendanceService, period: str = "", as_json: bool = False) -> int:
+    """Show the attendance calendar for one internship period.
+
+    Args:
+        svc: Authenticated attendance service.
+        period: Period start date in ``YYYY-MM-DD`` format. Empty means the
+            period containing today.
+        as_json: Emit JSON instead of plain lines.
+
+    Returns:
+        ``0`` on success, ``1`` when the profile has no internship period.
+    """
+    account = svc.me()
+    periods = internship_periods(account)
+    if not periods:
+        log("[FAIL] Periode magang tidak ditemukan pada profil.")
+        return 1
+
+    active = next(
+        (item for item in periods if item["start_date"] == period),
+        None,
+    )
+    if active is None:
+        active = current_period(account) or periods[-1]
+
+    rows = _joined_rows(svc, account, periods[0]["start_date"], periods[-1]["end_date"])
+    payload = _calendar_payload(rows, periods, active)
+
+    if as_json:
+        _print_json(payload)
+        return 0
+
+    log(f"Kalender {active['start_date']} s/d {active['end_date']}")
+    for row in payload["rows"]:
+        log(f"  {row['date']}  {row['state']}")
     return 0
 
 

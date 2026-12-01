@@ -7,7 +7,9 @@ import requests
 
 from app.commands import (
     cmd_absen,
+    cmd_calendar,
     cmd_curriculum,
+    cmd_dashboard,
     cmd_doctor,
     cmd_dry_run,
     cmd_history,
@@ -26,6 +28,8 @@ ACTIONS = [
     "absen",
     "status",
     "history",
+    "calendar",
+    "dashboard",
     "remind",
     "me",
     "curriculum",
@@ -87,6 +91,10 @@ def _run_online(args: argparse.Namespace, svc: AttendanceService) -> int:
         return cmd_stipend(svc, period=args.period, as_json=args.json)
     if args.action == "history":
         return cmd_history(svc, days=args.days or 30, as_json=args.json)
+    if args.action == "calendar":
+        return cmd_calendar(svc, period=args.period, as_json=args.json)
+    if args.action == "dashboard":
+        return cmd_dashboard(svc, as_json=args.json)
     return cmd_status(svc, days=args.days or 1)
 
 
