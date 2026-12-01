@@ -483,6 +483,8 @@ def cmd_curriculum(svc: AttendanceService, as_json: bool = False) -> int:
                         "end_date": period.end_date,
                         "month_number": period.month_number,
                         "report_state": period.report_state,
+                        "learning_focus": period.learning_focus,
+                        "source": period.source,
                         "materials": [
                             {
                                 "id": material.id,
@@ -490,6 +492,9 @@ def cmd_curriculum(svc: AttendanceService, as_json: bool = False) -> int:
                                 "description": material.description,
                                 "type": material.type,
                                 "sequence": material.sequence,
+                                "month": material.month,
+                                "duration_days_min": material.duration_days_min,
+                                "duration_days_max": material.duration_days_max,
                             }
                             for material in period.materials
                         ],
@@ -583,11 +588,22 @@ def cmd_stipend(svc: AttendanceService, period: str = "", as_json: bool = False)
                     "period_start": claim.period_start,
                     "period_end": claim.period_end,
                     "result": claim.result,
+                    "submitted_at": claim.submitted_at,
                     "total_working_days": claim.total_working_days,
                     "payable_days": claim.payable_days,
                     "present_days": claim.present_days,
+                    "paid_leave_days": claim.paid_leave_days,
+                    "unpaid_leave_days": claim.unpaid_leave_days,
                     "missing_days": claim.missing_days,
                     "absent_days": claim.absent_days,
+                    "rejected_days": claim.rejected_days,
+                    "ineligible_days": claim.ineligible_days,
+                    "bank_account": {
+                        "account_holder_name": claim.bank_account.holder_name,
+                        "account_number": claim.bank_account.account_number,
+                        "bank_code": claim.bank_account.bank_code,
+                        "bank_name": claim.bank_account.bank_name,
+                    },
                 }
                 for claim in claims
             ],

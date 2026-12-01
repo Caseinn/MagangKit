@@ -40,6 +40,24 @@ def test_curriculum_json_lists_periods(monkeypatch):
     assert captured[0]["periods"][0]["materials"][0]["subject"] == "Orientasi"
 
 
+def test_curriculum_json_carries_material_details(monkeypatch):
+    captured = []
+    monkeypatch.setattr(commands, "_print_json", captured.append)
+
+    class FakeDev:
+        def all_curriculums(self, account):
+            return [_period()]
+
+    monkeypatch.setattr(commands, "DevelopmentService", lambda: FakeDev())
+    assert commands.cmd_curriculum(_MeService(), as_json=True) == 0
+    material = captured[0]["periods"][0]["materials"][0]
+    assert material["type"] == "practice"
+    assert material["month"] == 1
+    assert material["duration_days_min"] == 1
+    assert material["duration_days_max"] == 14
+    assert captured[0]["periods"][0]["report_state"] == "IN_PROGRESS"
+
+
 def test_reports_json_lists_grades(monkeypatch):
     captured = []
     monkeypatch.setattr(commands, "_print_json", captured.append)
@@ -69,6 +87,46 @@ def test_stipend_json_includes_readiness(monkeypatch):
     assert captured[0]["claims"][0]["result"] == "PAYMENT_DUE"
     assert captured[0]["readiness"]["ready"] is False
     assert captured[0]["readiness"]["blockers"][0]["code"] == "MONTHLY_REPORT_INCOMPLETE"
+
+
+def test_stipend_json_includes_claim_breakdown(monkeypatch):
+    captured = []
+    monkeypatch.setattr(commands, "_print_json", captured.append)
+
+    class FakeDev:
+        def claims(self, period):
+            return [_claim()]
+
+        def readiness(self, account, period_start):
+            return _readiness(period_start)
+
+    monkeypatch.setattr(commands, "DevelopmentService", lambda: FakeDev())
+    assert commands.cmd_stipend(_MeService(), as_json=True) == 0
+    claim = captured[0]["claims"][0]
+    assert claim["submitted_at"] == "2026-11-09T21:14:06.487154+07:00"
+    assert claim["paid_leave_days"] == 1
+    assert claim["rejected_days"] == 0
+    assert claim["ineligible_days"] == 0
+
+
+def test_stipend_json_includes_bank_account(monkeypatch):
+    captured = []
+    monkeypatch.setattr(commands, "_print_json", captured.append)
+
+    class FakeDev:
+        def claims(self, period):
+            return [_claim()]
+
+        def readiness(self, account, period_start):
+            return _readiness(period_start)
+
+    monkeypatch.setattr(commands, "DevelopmentService", lambda: FakeDev())
+    assert commands.cmd_stipend(_MeService(), as_json=True) == 0
+    bank = captured[0]["claims"][0]["bank_account"]
+    assert bank["account_holder_name"] == "DITO RIFKI IRAWAN"
+    assert bank["account_number"] == "******7303"
+    assert bank["bank_code"] == "BSI"
+    assert bank["bank_name"] == "PT. Bank Syariah Indonesia Tbk"
 
 
 def test_stipend_targets_current_period(monkeypatch):
@@ -146,7 +204,19 @@ def _period():
     return CurriculumPeriod(
         {
             "period": {"id": "2026-08-10", "month_number": 1},
-            "curriculum": {"materials": [{"id": "a", "subject": "Orientasi"}]},
+            "curriculum": {
+                "materials": [
+                    {
+                        "id": "a",
+                        "subject": "Orientasi",
+                        "type": "practice",
+                        "month": 1,
+                        "duration_days_min": 1,
+                        "duration_days_max": 14,
+                    }
+                ]
+            },
+            "monthly_report_state": "IN_PROGRESS",
         }
     )
 
@@ -166,8 +236,22 @@ def _claim():
             "period_start": "2026-10-10",
             "period_end": "2026-11-09",
             "result": "PAYMENT_DUE",
+            "submitted_at": "2026-11-09T21:14:06.487154+07:00",
             "total_working_days": 21,
+            "payable_days": 20,
             "present_days": 20,
+            "paid_leave_days": 1,
+            "unpaid_leave_days": 0,
+            "missing_days": 1,
+            "absent_days": 0,
+            "rejected_days": 0,
+            "ineligible_days": 0,
+            "bank_account": {
+                "account_holder_name": "DITO RIFKI IRAWAN",
+                "account_number": "******7303",
+                "bank_code": "BSI",
+                "bank_name": "PT. Bank Syariah Indonesia Tbk",
+            },
         }
     )
 

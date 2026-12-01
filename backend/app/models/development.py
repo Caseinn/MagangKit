@@ -110,6 +110,30 @@ class StipendBlocker:
         self.dates: list[str] = list(data.get("dates") or [])
 
 
+class BankAccount:
+    """The bank account an allowance is paid into."""
+
+    def __init__(self, data: dict):
+        """Initialize from a claim's bank account block.
+
+        Args:
+            data: Bank account data from the API.
+        """
+        self.holder_name: str = data.get("account_holder_name") or ""
+        self.account_number: str = data.get("account_number") or ""
+        self.bank_code: str = data.get("bank_code") or ""
+        self.bank_name: str = data.get("bank_name") or ""
+
+    @property
+    def is_empty(self) -> bool:
+        """Report whether the block carries no account details.
+
+        Returns:
+            ``True`` when neither a holder name nor an account number is present.
+        """
+        return not self.holder_name and not self.account_number
+
+
 class StipendClaim:
     """An allowance claim for one period."""
 
@@ -124,6 +148,7 @@ class StipendClaim:
         self.period_end: str = data.get("period_end") or ""
         self.result: str = data.get("result") or ""
         self.submitted_at: str | None = data.get("submitted_at")
+        self.bank_account = BankAccount(data.get("bank_account") or {})
         self.total_working_days: int = data.get("total_working_days") or 0
         self.payable_days: int = data.get("payable_days") or 0
         self.present_days: int = data.get("present_days") or 0

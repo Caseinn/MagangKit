@@ -91,6 +91,31 @@ def test_stipend_claim_parsing():
     assert claim.missing_days == 1
 
 
+def test_stipend_claim_reads_bank_account():
+    claim = StipendClaim(
+        {
+            "id": 150782,
+            "bank_account": {
+                "account_holder_name": "DITO RIFKI IRAWAN",
+                "account_number": "******7303",
+                "bank_code": "BSI",
+                "bank_id": "722cdadf-3c11-443e-bd55-3b8ecd7efee9",
+                "bank_name": "PT. Bank Syariah Indonesia Tbk",
+            },
+        }
+    )
+    assert claim.bank_account.holder_name == "DITO RIFKI IRAWAN"
+    assert claim.bank_account.account_number == "******7303"
+    assert claim.bank_account.bank_code == "BSI"
+    assert claim.bank_account.bank_name == "PT. Bank Syariah Indonesia Tbk"
+    assert claim.bank_account.is_empty is False
+
+
+def test_stipend_claim_without_bank_account_is_empty():
+    claim = StipendClaim({"id": 150782})
+    assert claim.bank_account.is_empty is True
+
+
 def test_claims_pass_period_filter():
     svc = DevelopmentService()
     calls = []
