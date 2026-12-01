@@ -1,0 +1,66 @@
+"""Pytest fixtures shared by the test suite."""
+
+import pytest
+
+import app.commands as commands
+from app.models.holiday import Holiday
+from app.utils.time import today_str
+from tests.support import StaticHolidays, at_weekday, build_account, national_holiday
+
+
+@pytest.fixture(autouse=True)
+def no_keyring(monkeypatch):
+    """Keep tests away from the real OS keyring."""
+    monkeypatch.setattr(commands, "get_username", lambda: commands.settings.siapkerja_username)
+    monkeypatch.setattr(commands, "get_password", lambda: commands.settings.siapkerja_password)
+
+
+@pytest.fixture
+def account():
+    """Return a realistic account built from the `/users/me` shape."""
+    return build_account()
+
+
+@pytest.fixture
+def fill_env(monkeypatch):
+    """Return a helper that fills the required settings."""
+
+    def _fill(**overrides):
+        values = {
+            "siapkerja_username": "user",
+            "siapkerja_password": "sandi",
+            "activity_log": "aktivitas",
+            "lesson_learned": "pelajaran",
+            "obstacles": "kendala",
+        }
+        values.update(overrides)
+        for key, value in values.items():
+            monkeypatch.setattr(commands.settings, key, value)
+
+    return _fill
+
+
+@pytest.fixture
+def freeze_weekday(monkeypatch):
+    """Return a helper that pins the clock to a weekday index."""
+
+    def _freeze(target_index):
+        monkeypatch.setattr(commands, "now_wib", lambda: at_weekday(target_index))
+
+    return _freeze
+
+
+@pytest.fixture
+def no_holiday(monkeypatch):
+    """Make the holiday lookup always report a workday."""
+    monkeypatch.setattr(commands, "holiday_service", lambda: StaticHolidays(None))
+
+
+@pytest.fixture
+def national_holiday_today(monkeypatch):
+    """Make the holiday lookup report a national holiday today."""
+    monkeypatch.setattr(
+        commands,
+        "holiday_service",
+        lambda: StaticHolidays(Holiday(national_holiday(today_str(), "Maulid Nabi"))),
+    )
