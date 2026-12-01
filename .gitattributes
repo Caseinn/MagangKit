@@ -1,16 +1,22 @@
-# Normalisasi akhir baris: LF di repositori untuk semua berkas teks.
 * text=auto
 
-# Skrip dan konfigurasi selalu LF (termasuk di Windows).
 *.py text eol=lf
+*.md text eol=lf
 *.sh text eol=lf
+*.json text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
-*.md text eol=lf
-*.txt text eol=lf
-*.env* text eol=lf
+*.toml text eol=lf
 .gitignore text eol=lf
+.gitattributes text eol=lf
 
-# Skrip PowerShell mengikuti akhir baris Windows.
 *.ps1 text eol=crlf
 *.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary

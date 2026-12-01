@@ -1,0 +1,32 @@
+default_install_hook_types: [pre-commit, commit-msg]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=512"]
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.10
+    hooks:
+      - id: ruff-check
+        args: ["--fix"]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: frontend-lint
+        name: frontend lint
+        entry: uv run python backend/scripts/run_frontend_lint.py
+        language: system
+        files: ^frontend/
+        exclude: ^frontend/(dist|node_modules)/
+        pass_filenames: false
+
+      - id: commit-message-shape
+        name: commit message shape
+        entry: uv run python backend/scripts/check_commit_message.py
+        language: system
+        stages: [commit-msg]
