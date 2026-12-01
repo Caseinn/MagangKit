@@ -195,19 +195,53 @@ def _print_json(payload) -> None:
     log(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
 
 
+def _manual_texts_missing(texts: dict[str, str]) -> list[str]:
+    """Return the daily log fields a manual submission still needs.
+
+    The portal marks activity and lesson as required while obstacles stays
+    optional, so only those two block the submission.
+
+    Args:
+        texts: Daily log text keyed by field name.
+
+    Returns:
+        The missing field names, empty when the submission can proceed.
+    """
+    required = {"activity_log": "Uraian aktivitas", "lesson_learned": "Pembelajaran"}
+    return [label for key, label in required.items() if not texts.get(key, "").strip()]
+
+
 @network_guard
-def cmd_absen(svc: AttendanceService) -> int:
+def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> int:
     """Send attendance for today.
+
+    When ``texts`` is provided the Panel is submitting text the participant
+    typed in the manual form, so the saved settings are not consulted. The
+    portal stamps the submission with server time, which is why a manual
+    submission can only ever record today.
 
     Args:
         svc: Authenticated attendance service.
+        texts: Daily log text overriding the settings, or None to use settings.
 
     Returns:
         ``0`` on success or a skip, ``1`` on failure.
     """
-    if not validate_env():
-        notify("[FAIL] Konfigurasi tidak lengkap. Cek absen.log untuk detail.")
-        return 1
+    if texts is None:
+        if not validate_env():
+            notify("[FAIL] Konfigurasi tidak lengkap. Cek absen.log untuk detail.")
+            return 1
+        payload_texts = _texts()
+    else:
+        missing = _manual_texts_missing(texts)
+        if missing:
+            log(f"[FAIL] Kolom berikut wajib diisi: {', '.join(missing)}")
+            return 1
+        payload_texts = {
+            "activity_log": texts.get("activity_log", ""),
+            "lesson_learned": texts.get("lesson_learned", ""),
+            "obstacles": texts.get("obstacles", ""),
+        }
     account = svc.me()
     reason = skip_reason(account)
     if reason:
@@ -219,7 +253,7 @@ def cmd_absen(svc: AttendanceService) -> int:
     try:
         with_retry(
             "Absen",
-            lambda: svc.clock_in(today_str(), account, _texts()),
+            lambda: svc.clock_in(today_str(), account, payload_texts),
         )
     except Exception as exc:
         if getattr(exc, "status_code", None) == 409:

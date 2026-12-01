@@ -1,7 +1,9 @@
 """Attendance tool for MagangHub Monev."""
 
 import argparse
+import json
 import sys
+from pathlib import Path
 
 import requests
 
@@ -64,7 +66,36 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Emit machine-readable JSON",
     )
+    parser.add_argument(
+        "--texts-file",
+        default="",
+        help="Path to a JSON file holding the daily log text for a manual absen",
+    )
     return parser
+
+
+def _read_texts(path: str) -> dict[str, str]:
+    """Read the daily log text for a manual submission.
+
+    Args:
+        path: Path to a JSON file with ``activity_log``, ``lesson_learned``,
+            and ``obstacles`` keys.
+
+    Returns:
+        The daily log text keyed by field name.
+
+    Raises:
+        ValueError: When the file is missing or does not hold a JSON object.
+    """
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ValueError(f"File teks tidak terbaca: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"File teks bukan JSON yang valid: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("File teks harus berisi objek JSON")
+    return {str(key): str(value) for key, value in data.items()}
 
 
 def _run_online(args: argparse.Namespace, svc: AttendanceService) -> int:
@@ -78,7 +109,14 @@ def _run_online(args: argparse.Namespace, svc: AttendanceService) -> int:
         Exit code.
     """
     if args.action == "absen":
-        return cmd_absen(svc)
+        texts = None
+        if args.texts_file:
+            try:
+                texts = _read_texts(args.texts_file)
+            except ValueError as exc:
+                log_notify(f"[FAIL] {exc}")
+                return 1
+        return cmd_absen(svc, texts=texts)
     if args.action == "remind":
         return cmd_remind(svc)
     if args.action == "me":
