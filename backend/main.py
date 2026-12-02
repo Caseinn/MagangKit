@@ -1,12 +1,15 @@
 """Attendance tool for MagangHub Monev."""
 
 import argparse
+import contextlib
+import io
 import json
 import sys
 from pathlib import Path
 
 import requests
 
+from app import actions, state
 from app.commands import (
     cmd_absen,
     cmd_calendar,
@@ -38,11 +41,16 @@ ACTIONS = [
     "reports",
     "stipend",
     "doctor",
+    "api",
 ]
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser."""
+    """Build the command-line parser.
+
+    Returns:
+        The configured argument parser.
+    """
     parser = argparse.ArgumentParser(description="Auto Absen MagangHub")
     parser.add_argument("action", choices=ACTIONS, help="Action to run")
     parser.add_argument(
@@ -70,6 +78,16 @@ def _build_parser() -> argparse.ArgumentParser:
         "--texts-file",
         default="",
         help="Path to a JSON file holding the daily log text for a manual absen",
+    )
+    parser.add_argument(
+        "--api-action",
+        default="",
+        help="App action name when the action is 'api'",
+    )
+    parser.add_argument(
+        "--input",
+        default="",
+        help="JSON request body for an app action",
     )
     return parser
 
@@ -136,13 +154,46 @@ def _run_online(args: argparse.Namespace, svc: AttendanceService) -> int:
     return cmd_status(svc, days=args.days or 1)
 
 
+def _run_api(action: str, raw_input: str) -> int:
+    """Run an app action and print its JSON payload.
+
+    Args:
+        action: Action name the app requested.
+        raw_input: JSON request body, or an empty string.
+
+    Returns:
+        ``0`` on success, ``1`` when the action or its input is invalid.
+    """
+    try:
+        payload = json.loads(raw_input) if raw_input.strip() else {}
+    except json.JSONDecodeError as exc:
+        print(json.dumps({"error": f"Input bukan JSON yang valid: {exc}"}))
+        return 1
+    if not isinstance(payload, dict):
+        print(json.dumps({"error": "Input harus berupa objek JSON"}))
+        return 1
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            result = actions.dispatch(action, payload)
+    except Exception as exc:
+        print(json.dumps({"error": str(exc)}))
+        return 1
+    print(json.dumps(result, ensure_ascii=False, default=str))
+    return 0
+
+
 def main() -> None:
     """Run the requested action and exit with its status code."""
     parser = _build_parser()
     args = parser.parse_args()
 
+    state.apply_overrides()
+
     if args.action == "doctor":
         sys.exit(cmd_doctor())
+
+    if args.action == "api":
+        sys.exit(_run_api(args.api_action, args.input))
 
     if args.dry_run:
         if args.action != "absen":
@@ -161,7 +212,8 @@ def main() -> None:
     except Exception as exc:
         log_notify(f"[FAIL] {exc}")
         sys.exit(1)
-    log("[OK] Login berhasil")
+    if not args.json:
+        log("[OK] Login berhasil")
 
     sys.exit(_run_online(args, svc))
 
