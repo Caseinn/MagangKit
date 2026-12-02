@@ -12,8 +12,8 @@ from keyring.errors import KeyringError
 
 from app.config import settings
 
-SERVICE_NAME = "auto-absen-maganghub"
-TOKEN_SERVICE = "auto-absen-maganghub-token"
+SERVICE_NAME = "magangkit"
+TOKEN_SERVICE = "magangkit-token"
 TOKEN_KEY = "access_token"
 TELEGRAM_TOKEN_KEY = "telegram_bot_token"
 

@@ -29,7 +29,7 @@ def test_frozen_resource_dir_uses_meipass(monkeypatch, tmp_path):
 
 
 def test_frozen_resource_dir_falls_back_to_executable(monkeypatch, tmp_path):
-    executable = tmp_path / "AutoAbsen.exe"
+    executable = tmp_path / "MagangKit.exe"
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.delattr(sys, "_MEIPASS", raising=False)
     monkeypatch.setattr(sys, "executable", str(executable))

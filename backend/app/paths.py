@@ -11,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 
-APP_DIR_NAME = "AutoAbsen"
+APP_DIR_NAME = "MagangKit"
 
 
 def is_frozen() -> bool:
@@ -41,7 +41,7 @@ def data_dir() -> Path:
 
     Returns:
         The repository root in development, otherwise
-        ``%LOCALAPPDATA%\\AutoAbsen``, created on first use.
+        ``%LOCALAPPDATA%\\MagangKit``, created on first use.
 
     Raises:
         OSError: When the frozen data directory cannot be created.

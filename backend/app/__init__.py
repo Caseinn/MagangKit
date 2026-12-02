@@ -1,1 +1,1 @@
-"""Core engine for Auto Absen MagangHub."""
+"""Core engine for MagangKit."""

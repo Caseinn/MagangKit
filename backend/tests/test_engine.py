@@ -43,6 +43,6 @@ def test_worker_command_runs_script_in_development(monkeypatch):
 
 def test_worker_command_reenters_executable_when_frozen(monkeypatch):
     monkeypatch.setattr(engine, "_is_frozen", lambda: True)
-    monkeypatch.setattr(engine.sys, "executable", "C:/App/AutoAbsen.exe")
+    monkeypatch.setattr(engine.sys, "executable", "C:/App/MagangKit.exe")
 
-    assert engine._worker_command() == ["C:/App/AutoAbsen.exe", "worker"]
+    assert engine._worker_command() == ["C:/App/MagangKit.exe", "worker"]

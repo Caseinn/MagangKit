@@ -15,7 +15,7 @@ class _Result:
 
 
 def test_reminder_task_name_includes_time():
-    assert scheduler._reminder_task("08:05") == "AutoAbsenReminder-0805"
+    assert scheduler._reminder_task("08:05") == "MagangKitReminder-0805"
 
 
 def test_reminder_state_active_when_all_registered(monkeypatch):
@@ -47,13 +47,13 @@ def test_register_reminders_removes_stale_times(monkeypatch):
         lambda name, action, at: registered.append((name, action, at)),
     )
     scheduler.register_reminders(["09:00"], previous=["08:00"])
-    assert removed == ["AutoAbsenReminder-0800"]
-    assert registered == [("AutoAbsenReminder-0900", "remind", "09:00")]
+    assert removed == ["MagangKitReminder-0800"]
+    assert registered == [("MagangKitReminder-0900", "remind", "09:00")]
 
 
 def test_attendance_info_reads_task_metadata(monkeypatch):
     stdout = (
-        '[{"name":"AutoAbsenAttendance",'
+        '[{"name":"MagangKitAttendance",'
         '"last_run_at":"2026-12-02T16:00:00.0000000+07:00",'
         '"last_result":0,'
         '"next_run_at":"2026-12-03T16:00:00.0000000+07:00"}]'
@@ -67,7 +67,7 @@ def test_attendance_info_reads_task_metadata(monkeypatch):
 
 def test_reminder_info_accepts_single_task(monkeypatch):
     stdout = (
-        '{"name":"AutoAbsenReminder-0800",'
+        '{"name":"MagangKitReminder-0800",'
         '"last_run_at":"2026-12-02T08:00:00.0000000+07:00",'
         '"last_result":0,'
         '"next_run_at":"2026-12-03T08:00:00.0000000+07:00"}'
@@ -100,6 +100,6 @@ def test_task_command_runs_main_script_in_development(monkeypatch):
 
 def test_task_command_runs_executable_when_frozen(monkeypatch):
     monkeypatch.setattr(scheduler, "is_frozen", lambda: True)
-    monkeypatch.setattr(scheduler, "sys", types.SimpleNamespace(executable="C:/App/AutoAbsen.exe"))
+    monkeypatch.setattr(scheduler, "sys", types.SimpleNamespace(executable="C:/App/MagangKit.exe"))
 
-    assert scheduler._task_command("remind") == '"C:/App/AutoAbsen.exe" remind'
+    assert scheduler._task_command("remind") == '"C:/App/MagangKit.exe" remind'

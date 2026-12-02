@@ -41,7 +41,7 @@ def _frontend_dist() -> Path:
 
 FRONTEND_DIST = _frontend_dist()
 
-SESSION_COOKIE = "auto_absen_session"
+SESSION_COOKIE = "magangkit_session"
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 ALLOWED_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -180,7 +180,7 @@ def create_app() -> FastAPI:
         The configured FastAPI app.
     """
     app = FastAPI(
-        title="Auto Absen",
+        title="MagangKit",
         version="1.0.0",
         docs_url=None,
         redoc_url=None,

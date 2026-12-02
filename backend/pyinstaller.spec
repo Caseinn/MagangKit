@@ -1,5 +1,5 @@
-﻿# -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller build for the Auto Absen engine sidecar.
+# -*- mode: python ; coding: utf-8 -*-
+"""PyInstaller build for the MagangKit engine sidecar.
 
 The sidecar serves the App API, runs the worker pool, and executes the CLI
 actions the Windows scheduler calls. It is built as an onedir bundle so a
@@ -45,7 +45,7 @@ exe = EXE(
     analysis.scripts,
     [],
     exclude_binaries=True,
-    name="auto-absen-engine",
+    name="magangkit-engine",
     debug=False,
     strip=False,
     upx=False,
@@ -59,5 +59,5 @@ coll = COLLECT(
     analysis.datas,
     strip=False,
     upx=False,
-    name="auto-absen-engine",
+    name="magangkit-engine",
 )

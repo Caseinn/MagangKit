@@ -11,8 +11,8 @@ import sys
 
 from app.paths import is_frozen, resource_dir
 
-ATTENDANCE_TASK = "AutoAbsenAttendance"
-REMINDER_TASK_PREFIX = "AutoAbsenReminder"
+ATTENDANCE_TASK = "MagangKitAttendance"
+REMINDER_TASK_PREFIX = "MagangKitReminder"
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess:

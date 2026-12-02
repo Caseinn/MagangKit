@@ -47,7 +47,7 @@ def test_log_notify_also_shows_a_toast(monkeypatch):
         lambda title, message: calls.append((title, message)) or True,
     )
     telegram.log_notify("halo")
-    assert calls == [("Auto Absen", "halo")]
+    assert calls == [("MagangKit", "halo")]
 
 
 def test_log_notify_strips_log_tag_for_display(monkeypatch):

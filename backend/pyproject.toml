@@ -1,5 +1,5 @@
 [project]
-name = "auto-absen-backend"
+name = "magangkit-backend"
 version = "0.1.0"
 description = "Attendance engine and local App API."
 readme = "README.md"

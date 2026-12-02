@@ -141,7 +141,7 @@ def _send_windows(text: str) -> bool:
     Returns:
         ``True`` when Windows accepted the toast.
     """
-    return toast.show("Auto Absen", text)
+    return toast.show("MagangKit", text)
 
 
 CHANNELS = (

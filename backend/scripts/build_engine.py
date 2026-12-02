@@ -1,6 +1,6 @@
 """Build the engine sidecar with PyInstaller.
 
-The build produces ``backend/dist/auto-absen-engine/``. The desktop shell bundles
+The build produces ``backend/dist/magangkit-engine/``. The desktop shell bundles
 that directory as an external binary, so this script is the single entry point
 that keeps the frontend and the Python sidecar in sync.
 """
@@ -67,7 +67,7 @@ def main() -> int:
     Returns:
         ``0`` when both builds pass, the first failing exit code otherwise.
     """
-    parser = argparse.ArgumentParser(description="Build the Auto Absen engine sidecar")
+    parser = argparse.ArgumentParser(description="Build the MagangKit engine sidecar")
     parser.add_argument(
         "--skip-frontend",
         action="store_true",
@@ -82,7 +82,7 @@ def main() -> int:
 
     exit_code = build_sidecar()
     if exit_code == 0:
-        print(f"[OK] Sidecar built at {DIST_DIR / 'auto-absen-engine'}")
+        print(f"[OK] Sidecar built at {DIST_DIR / 'magangkit-engine'}")
     return exit_code
 
 

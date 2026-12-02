@@ -25,7 +25,7 @@ from server.main import app
 HOST = "127.0.0.1"
 READY_TIMEOUT_SECONDS = 15
 SHUTDOWN_TIMEOUT_SECONDS = 5
-INSTANCE_FILE = Path(tempfile.gettempdir()) / "auto-absen-desktop.json"
+INSTANCE_FILE = Path(tempfile.gettempdir()) / "magangkit-desktop.json"
 
 
 def _ensure_stdio() -> None:
@@ -38,7 +38,7 @@ def _ensure_stdio() -> None:
     if sys.stdout is not None and sys.stderr is not None:
         return
     sink = open(
-        Path(tempfile.gettempdir()) / "auto-absen-server.log",
+        Path(tempfile.gettempdir()) / "magangkit-server.log",
         "a",
         encoding="utf-8",
         buffering=1,

@@ -229,7 +229,7 @@ def test_test_reminder_windows_shows_toast(monkeypatch):
     )
     result = actions.test_reminder("windows")
     assert result == {"message": "Notifikasi tes Windows berhasil ditampilkan", "sent": True}
-    assert calls[0][0] == "Auto Absen"
+    assert calls[0][0] == "MagangKit"
     assert "Saluran notifikasi siap digunakan." in calls[0][1]
     assert calls[0][1].endswith("WIB.")
 

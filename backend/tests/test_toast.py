@@ -29,7 +29,7 @@ def test_toast_xml_escapes_and_attributes():
     xml = toast._toast_xml("A <b>", "x & y")
     assert "A &lt;b&gt;" in xml
     assert "x &amp; y" in xml
-    assert '<text placement="attribution">Auto Absen</text>' in xml
+    assert '<text placement="attribution">MagangKit</text>' in xml
 
 
 def test_toast_xml_includes_logo():
@@ -46,7 +46,7 @@ def test_toast_xml_skips_missing_logo(monkeypatch):
 
 def test_ensure_registered_reuses_existing_shortcut(monkeypatch, tmp_path):
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    shortcut = tmp_path / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Auto Absen.lnk"
+    shortcut = tmp_path / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "MagangKit.lnk"
     shortcut.parent.mkdir(parents=True)
     shortcut.write_text("", encoding="utf-8")
     monkeypatch.setattr(toast, "_registered", False)
@@ -63,15 +63,15 @@ def test_ensure_registered_creates_shortcut(monkeypatch, tmp_path):
 
     def _run(args, env):
         seen.update(env)
-        shortcut = Path(env["AUTOABSEN_LNK"])
+        shortcut = Path(env["MAGANGKIT_LNK"])
         shortcut.parent.mkdir(parents=True, exist_ok=True)
         shortcut.write_text("", encoding="utf-8")
         return _Result()
 
     monkeypatch.setattr(toast, "_run", _run)
     assert toast._ensure_registered() is True
-    assert seen["AUTOABSEN_AUMID"] == toast._AUMID
-    assert seen["AUTOABSEN_ICON"] == str(toast._ICON)
+    assert seen["MAGANGKIT_AUMID"] == toast._AUMID
+    assert seen["MAGANGKIT_ICON"] == str(toast._ICON)
 
 
 def test_show_encodes_script_and_payload(monkeypatch):
@@ -86,9 +86,9 @@ def test_show_encodes_script_and_payload(monkeypatch):
     monkeypatch.setattr(toast, "_run", _run)
     assert toast.show("Judul", "Pesan") is True
     assert "-EncodedCommand" in seen["args"]
-    assert "<text>Judul</text>" in seen["env"]["AUTOABSEN_XML"]
-    assert "<text>Pesan</text>" in seen["env"]["AUTOABSEN_XML"]
-    assert seen["env"]["AUTOABSEN_APP_ID"] == toast._APP_IDS[0]
+    assert "<text>Judul</text>" in seen["env"]["MAGANGKIT_XML"]
+    assert "<text>Pesan</text>" in seen["env"]["MAGANGKIT_XML"]
+    assert seen["env"]["MAGANGKIT_APP_ID"] == toast._APP_IDS[0]
 
 
 def test_show_falls_back_to_powershell_app_id(monkeypatch):
@@ -96,7 +96,7 @@ def test_show_falls_back_to_powershell_app_id(monkeypatch):
     seen = []
 
     def _run(args, env):
-        seen.append(env["AUTOABSEN_APP_ID"])
+        seen.append(env["MAGANGKIT_APP_ID"])
         return _Result(returncode=1 if len(seen) < len(toast._APP_IDS) else 0)
 
     monkeypatch.setattr(toast, "_run", _run)

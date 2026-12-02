@@ -55,7 +55,7 @@ def _build_parser() -> argparse.ArgumentParser:
     Returns:
         The configured argument parser.
     """
-    parser = argparse.ArgumentParser(description="Auto Absen MagangHub")
+    parser = argparse.ArgumentParser(description="MagangKit")
     parser.add_argument("action", choices=ACTIONS, help="Action to run")
     parser.add_argument(
         "--dry-run",

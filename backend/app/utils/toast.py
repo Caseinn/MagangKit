@@ -20,11 +20,11 @@ _ASSETS = Path(__file__).resolve().parents[1] / "assets"
 _LOGO = _ASSETS / "toast.png"
 _ICON = _ASSETS / "toast.ico"
 
-_AUMID = "AutoAbsen"
+_AUMID = "MagangKit"
 
 _APP_IDS = (
     _AUMID,
-    "Auto Absen",
+    "MagangKit",
     r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe",
 )
 
@@ -32,13 +32,13 @@ _REGISTER_SCRIPT = "\n".join(
     [
         "$ErrorActionPreference = 'Stop'",
         "$shell = New-Object -ComObject WScript.Shell",
-        "$shortcut = $shell.CreateShortcut($env:AUTOABSEN_LNK)",
+        "$shortcut = $shell.CreateShortcut($env:MAGANGKIT_LNK)",
         "$shortcut.TargetPath = Join-Path $env:SystemRoot "
         "'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
         "$shortcut.Arguments = '-NoProfile -NonInteractive -Command exit'",
         "$shortcut.WindowStyle = 7",
-        "$shortcut.Description = 'Auto Absen'",
-        "if (Test-Path $env:AUTOABSEN_ICON) { $shortcut.IconLocation = $env:AUTOABSEN_ICON }",
+        "$shortcut.Description = 'MagangKit'",
+        "if (Test-Path $env:MAGANGKIT_ICON) { $shortcut.IconLocation = $env:MAGANGKIT_ICON }",
         "$shortcut.Save()",
         "Add-Type -TypeDefinition @'",
         "using System;",
@@ -89,7 +89,7 @@ _REGISTER_SCRIPT = "\n".join(
         "    }",
         "}",
         "'@",
-        "[AumidLink]::Set($env:AUTOABSEN_LNK, $env:AUTOABSEN_AUMID)",
+        "[AumidLink]::Set($env:MAGANGKIT_LNK, $env:MAGANGKIT_AUMID)",
     ]
 )
 
@@ -101,10 +101,10 @@ _SCRIPT = "\n".join(
         "[Windows.Data.Xml.Dom.XmlDocument, "
         "Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null",
         "$document = [Windows.Data.Xml.Dom.XmlDocument]::new()",
-        "$document.LoadXml($env:AUTOABSEN_XML)",
+        "$document.LoadXml($env:MAGANGKIT_XML)",
         "$toast = [Windows.UI.Notifications.ToastNotification]::new($document)",
         "$notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
-        "$env:AUTOABSEN_APP_ID)",
+        "$env:MAGANGKIT_APP_ID)",
         "$notifier.Show($toast)",
     ]
 )
@@ -140,14 +140,14 @@ def _toast_xml(title: str, message: str) -> str:
 
     Returns:
         A toast XML document with the optional logo, title, body, and an
-        ``Auto Absen`` attribution line.
+        ``MagangKit`` attribution line.
     """
     return (
         '<toast><visual><binding template="ToastGeneric">'
         f"{_logo_element()}"
         f"<text>{escape(title)}</text>"
         f"<text>{escape(message)}</text>"
-        '<text placement="attribution">Auto Absen</text>'
+        '<text placement="attribution">MagangKit</text>'
         "</binding></visual></toast>"
     )
 
@@ -186,7 +186,7 @@ def _shortcut_path() -> Path | None:
     appdata = os.environ.get("APPDATA")
     if not appdata:
         return None
-    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Auto Absen.lnk"
+    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "MagangKit.lnk"
 
 
 def _ensure_registered() -> bool:
@@ -208,9 +208,9 @@ def _ensure_registered() -> bool:
     encoded = base64.b64encode(_REGISTER_SCRIPT.encode("utf-16-le")).decode("ascii")
     args = ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
     env = {
-        "AUTOABSEN_AUMID": _AUMID,
-        "AUTOABSEN_ICON": str(_ICON),
-        "AUTOABSEN_LNK": str(shortcut),
+        "MAGANGKIT_AUMID": _AUMID,
+        "MAGANGKIT_ICON": str(_ICON),
+        "MAGANGKIT_LNK": str(shortcut),
     }
     try:
         result = _run(args, env)
@@ -243,7 +243,7 @@ def show(title: str, message: str) -> bool:
     payload = _toast_xml(title, message)
     last_error = ""
     for app_id in _APP_IDS:
-        env = {"AUTOABSEN_APP_ID": app_id, "AUTOABSEN_XML": payload}
+        env = {"MAGANGKIT_APP_ID": app_id, "MAGANGKIT_XML": payload}
         try:
             result = _run(args, env)
         except OSError as exc:
