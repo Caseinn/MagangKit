@@ -1,5 +1,7 @@
 """HTTP client for the MagangHub Monev API."""
 
+from collections.abc import Callable
+
 import requests
 
 from app.config import settings
@@ -24,22 +26,32 @@ class ApiError(Exception):
 class ApiClient:
     """HTTP client with Bearer token authentication."""
 
-    def __init__(self, token: str, base_url: str | None = None):
+    def __init__(
+        self,
+        token: str,
+        base_url: str | None = None,
+        refresh: Callable[[], str] | None = None,
+    ):
         """Initialize the client with an access token.
 
         Args:
             token: Bearer access token.
             base_url: API base URL; defaults to the configured Monev endpoint.
+            refresh: Callback returning a fresh token when the current one is
+                rejected with HTTP 401. Omitted to disable automatic refresh.
         """
         self.base_url = base_url or settings.api_base
+        self._refresh = refresh
         self.session = requests.Session()
-        self.session.headers.update(
-            {
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {token}",
-            }
-        )
+        self.set_token(token)
+
+    def set_token(self, token: str) -> None:
+        """Replace the Bearer token used by every later request.
+
+        Args:
+            token: New Bearer access token.
+        """
+        self.session.headers.update({"Authorization": f"Bearer {token}"})
 
     def get(self, path: str, params: dict | None = None) -> dict:
         """Send a GET request.
@@ -51,8 +63,9 @@ class ApiClient:
         Returns:
             Parsed JSON body.
         """
-        response = self.session.get(f"{self.base_url}{path}", params=params, timeout=TIMEOUT)
-        return self._handle(response)
+        return self._send(
+            lambda: self.session.get(f"{self.base_url}{path}", params=params, timeout=TIMEOUT)
+        )
 
     def post(self, path: str, data: dict) -> dict:
         """Send a POST request.
@@ -64,7 +77,26 @@ class ApiClient:
         Returns:
             Parsed JSON body.
         """
-        response = self.session.post(f"{self.base_url}{path}", json=data, timeout=TIMEOUT)
+        return self._send(
+            lambda: self.session.post(f"{self.base_url}{path}", json=data, timeout=TIMEOUT)
+        )
+
+    def _send(self, send: Callable[[], requests.Response]) -> dict:
+        """Run a request, refreshing the token once on HTTP 401.
+
+        Args:
+            send: Callable performing the request with the current token.
+
+        Returns:
+            Parsed JSON body.
+
+        Raises:
+            ApiError: When the response is not 2xx after any refresh.
+        """
+        response = send()
+        if response.status_code == 401 and self._refresh is not None:
+            self.set_token(self._refresh())
+            response = send()
         return self._handle(response)
 
     def _handle(self, response: requests.Response) -> dict:

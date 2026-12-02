@@ -160,9 +160,12 @@ class AttendanceService:
         self._ensure_client()
 
     def _ensure_client(self) -> None:
-        """Create the API client on first use."""
+        """Create the API client on first use, refreshing the token on 401."""
         if not self._client:
-            self._client = ApiClient(get_access_token(self._username, self._password))
+            self._client = ApiClient(
+                get_access_token(self._username, self._password),
+                refresh=lambda: get_access_token(self._username, self._password, force=True),
+            )
 
     @staticmethod
     def attendance_payload(date: str, account: Account, texts: dict[str, str]) -> dict:
