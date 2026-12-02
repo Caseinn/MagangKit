@@ -8,6 +8,7 @@ import requests
 from app.api.client import TIMEOUT
 from app.auth.credentials import get_password, get_username
 from app.config import settings
+from app.utils.errors import UserError
 
 
 def _extract_csrf(html: str) -> str:
@@ -20,11 +21,11 @@ def _extract_csrf(html: str) -> str:
         CSRF token value.
 
     Raises:
-        Exception: When the token is missing from the page.
+        UserError: When the token is missing from the page.
     """
     match = re.search(r'<meta name="csrf-token" content="([^"]+)"', html)
     if not match:
-        raise Exception("CSRF token tidak ditemukan di halaman login")
+        raise UserError("CSRF token tidak ditemukan di halaman login")
     return match.group(1)
 
 
@@ -39,12 +40,12 @@ def get_access_token(username: str = "", password: str = "") -> str:
         Access token for the Monev API.
 
     Raises:
-        Exception: When any login step fails.
+        UserError: When any login step fails.
     """
     username = username or get_username()
     password = password or get_password()
     if not username or not password:
-        raise Exception("Kredensial Siapkerja belum diatur. Buka Settings untuk mengisi.")
+        raise UserError("Kredensial Siapkerja belum diatur. Buka Pengaturan untuk mengisi.")
 
     session = requests.Session()
 
@@ -54,13 +55,13 @@ def get_access_token(username: str = "", password: str = "") -> str:
         timeout=TIMEOUT,
     )
     if not response.ok:
-        raise Exception(f"Gagal membuka halaman login (HTTP {response.status_code})")
+        raise UserError(f"Gagal membuka halaman login (HTTP {response.status_code})")
     sso_url = response.text.strip().strip('"')
     state = parse_qs(urlparse(sso_url).query).get("state", [None])[0]
 
     sso_page = session.get(sso_url, timeout=TIMEOUT)
     if not sso_page.ok:
-        raise Exception(f"Gagal membuka halaman SSO (HTTP {sso_page.status_code})")
+        raise UserError(f"Gagal membuka halaman SSO (HTTP {sso_page.status_code})")
     csrf = _extract_csrf(sso_page.text)
 
     login_response = session.post(
@@ -75,16 +76,16 @@ def get_access_token(username: str = "", password: str = "") -> str:
         timeout=TIMEOUT,
     )
     if login_response.status_code != 200:
-        raise Exception(login_response.json().get("message", "Login gagal"))
+        raise UserError(login_response.json().get("message", "Login gagal"))
 
     redirect_uri = login_response.json().get("data", {}).get("redirect_uri")
     if not redirect_uri:
-        raise Exception("Redirect URI tidak ditemukan pada respons login.")
+        raise UserError("Redirect URI tidak ditemukan pada respons login.")
 
     callback = session.get(redirect_uri, allow_redirects=True, timeout=TIMEOUT)
     codes = parse_qs(urlparse(callback.url).query).get("code")
     if not codes:
-        raise Exception("Kode otorisasi tidak ditemukan pada redirect.")
+        raise UserError("Kode otorisasi tidak ditemukan pada redirect.")
 
     token_response = session.get(
         f"{settings.api_base}/auth/login/callback",
@@ -93,9 +94,9 @@ def get_access_token(username: str = "", password: str = "") -> str:
         timeout=TIMEOUT,
     )
     if not token_response.ok:
-        raise Exception(f"Callback login gagal (HTTP {token_response.status_code})")
+        raise UserError(f"Callback login gagal (HTTP {token_response.status_code})")
     body = token_response.json()
     token = body.get("access_token") or body.get("data", {}).get("access_token")
     if not token:
-        raise Exception("Gagal mendapatkan access token")
+        raise UserError("Gagal mendapatkan access token")
     return token

@@ -5,6 +5,7 @@ import time
 
 import requests
 
+from app.utils.errors import user_error_text
 from app.utils.log import log
 from app.utils.telegram import log_notify
 
@@ -45,7 +46,7 @@ def network_guard(func):
             log_notify(net_msg(e))
             return 1
         except Exception as e:
-            log_notify(f"[FAIL] {e}")
+            log_notify(f"[FAIL] {user_error_text(e)}")
             return 1
 
     return wrapper

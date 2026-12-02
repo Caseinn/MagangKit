@@ -15,6 +15,7 @@ from app.models.attendance import (
 )
 from app.models.development import DevelopmentService
 from app.models.holiday import Holiday, HolidayService
+from app.utils.errors import user_error_text
 from app.utils.log import log
 from app.utils.net import network_guard, with_retry
 from app.utils.telegram import log_notify, notify
@@ -142,7 +143,7 @@ def find_holiday(holidays: HolidayService, date: str, province_code: str = "") -
     try:
         return holidays.find(date, province_code)
     except Exception as exc:
-        log(f"[WARN] Gagal membaca daftar libur, absen tetap dilanjutkan: {exc}")
+        log(f"[WARN] Daftar libur tidak terbaca, absen tetap jalan: {user_error_text(exc)}")
         return None
 
 
@@ -263,7 +264,7 @@ def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> in
         if getattr(exc, "status_code", None) == 409:
             log_notify(ALREADY_ABSEN_MESSAGE)
             return 0
-        log_notify(f"[FAIL] {exc}")
+        log_notify(f"[FAIL] {user_error_text(exc)}")
         return 1
     log_notify(f"[OK] Absen {today_str()} berhasil terkirim.")
     return 0
@@ -305,7 +306,7 @@ def cmd_dry_run() -> int:
     try:
         account = AttendanceService().me()
     except Exception as exc:
-        log(f"[FAIL] Login gagal: {exc}")
+        log(f"[FAIL] Login gagal. {user_error_text(exc)}")
         return 1
     _print_json(AttendanceService.attendance_payload(today_str(), account, _texts()))
     return 0
@@ -387,7 +388,7 @@ def _joined_rows(svc: AttendanceService, account: Account, start: str, end: str)
             if start <= holiday.date <= end and holiday.applies_to(account.province_code):
                 holidays[holiday.date] = holiday
     except Exception as exc:
-        log(f"[WARN] Gagal membaca daftar libur: {exc}")
+        log(f"[WARN] Daftar libur tidak terbaca: {user_error_text(exc)}")
 
     rows = []
     today = today_str()
@@ -947,7 +948,7 @@ def cmd_doctor() -> int:
         account = svc.me()
         log(f"[OK] Login berhasil sebagai {account.name}.")
     except Exception as exc:
-        log(f"[FAIL] Login gagal: {exc}")
+        log(f"[FAIL] Login gagal. {user_error_text(exc)}")
         failed += 1
 
     if account is not None:
@@ -955,12 +956,12 @@ def cmd_doctor() -> int:
             total = len(holiday_service().list_holidays())
             log(f"[OK] Daftar libur terbaca: {total} entri.")
         except Exception as exc:
-            log(f"[WARN] Daftar libur tidak terbaca, absen tetap berjalan: {exc}")
+            log(f"[WARN] Daftar libur tidak terbaca, absen tetap berjalan: {user_error_text(exc)}")
         try:
             periods = DevelopmentService().all_curriculums(account)
             log(f"[OK] Kurikulum terbaca: {len(periods)} periode.")
         except Exception as exc:
-            log(f"[WARN] Kurikulum tidak terbaca: {exc}")
+            log(f"[WARN] Kurikulum tidak terbaca: {user_error_text(exc)}")
 
     if settings.telegram_bot_token and settings.telegram_chat_id:
         notify("Notifikasi Telegram aktif. (Pesan tes dari doctor.)")

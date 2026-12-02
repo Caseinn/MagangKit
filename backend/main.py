@@ -25,6 +25,7 @@ from app.commands import (
     cmd_stipend,
 )
 from app.models.attendance import AttendanceService
+from app.utils.errors import user_error_text
 from app.utils.log import log
 from app.utils.net import net_msg, with_retry
 from app.utils.telegram import log_notify
@@ -176,7 +177,7 @@ def _run_api(action: str, raw_input: str) -> int:
         with contextlib.redirect_stdout(io.StringIO()):
             result = actions.dispatch(action, payload)
     except Exception as exc:
-        print(json.dumps({"error": str(exc)}))
+        print(json.dumps({"error": user_error_text(exc)}))
         return 1
     print(json.dumps(result, ensure_ascii=False, default=str))
     return 0
@@ -210,7 +211,7 @@ def main() -> None:
         log_notify(net_msg(exc))
         sys.exit(1)
     except Exception as exc:
-        log_notify(f"[FAIL] {exc}")
+        log_notify(f"[FAIL] {user_error_text(exc)}")
         sys.exit(1)
     if not args.json:
         log("[OK] Login berhasil")
