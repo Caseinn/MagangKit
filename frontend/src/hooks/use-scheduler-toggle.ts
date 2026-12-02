@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 import type { SchedulerState } from '@/types/dashboard'
 
 import { useAsyncAction } from '@/hooks/use-async-action'
-import { setSchedulerEnabled } from '@/lib/api-client'
 import { errorMessage } from '@/lib/error'
 
 interface SchedulerToggleState {
@@ -11,13 +10,16 @@ interface SchedulerToggleState {
   toggle: (enabled: boolean) => Promise<null | SchedulerState>
 }
 
-/** Registers or removes the OS attendance task and reports the outcome as a toast. */
-export function useSchedulerToggle(onToggled?: () => void): SchedulerToggleState {
-  const { isPending, run } = useAsyncAction(setSchedulerEnabled, {
+/** Registers or removes an OS task and reports the outcome as a toast. */
+export function useSchedulerToggle(
+  setEnabled: (enabled: boolean) => Promise<SchedulerState>,
+  onToggled?: (state: SchedulerState) => void,
+): SchedulerToggleState {
+  const { isPending, run } = useAsyncAction(setEnabled, {
     onError: (error) => toast.error(errorMessage(error, 'Gagal Mengubah Penjadwalan')),
-    onSuccess: (_state, enabled) => {
+    onSuccess: (state, enabled) => {
       toast.success(enabled ? 'Penjadwalan Diaktifkan' : 'Penjadwalan Dimatikan')
-      onToggled?.()
+      onToggled?.(state)
     },
   })
 

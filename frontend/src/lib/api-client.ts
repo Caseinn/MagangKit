@@ -134,13 +134,28 @@ export async function sendTestReminder(channelId: ReminderChannelId): Promise<Te
   })) as TestReminderResult
 }
 
+/** Enables or disables one reminder channel. */
+export async function setReminderChannel(
+  channelId: ReminderChannelId,
+  enabled: boolean,
+): Promise<ReminderResponse> {
+  return parse(
+    ReminderResponseSchema,
+    await request('/reminder/channel', {
+      body: { channel_id: channelId, enabled },
+      method: 'PUT',
+    }),
+  )
+}
+
+/** Registers or removes the reminder tasks in the OS scheduler. */
+export async function setReminderSchedulerEnabled(enabled: boolean): Promise<SchedulerState> {
+  return toggleScheduler('/reminder/scheduler', enabled)
+}
+
 /** Registers or removes the attendance task in the OS scheduler. */
 export async function setSchedulerEnabled(enabled: boolean): Promise<SchedulerState> {
-  const data = (await request('/scheduler', {
-    body: { enabled },
-    method: 'PUT',
-  })) as { scheduler_state: unknown }
-  return parse(SchedulerStateSchema, data.scheduler_state)
+  return toggleScheduler('/scheduler', enabled)
 }
 
 /** Sends today's attendance using text typed in the manual form. */
@@ -183,4 +198,12 @@ export async function updateReminderTimes(times: string[]): Promise<ReminderResp
 /** Validates a raw API payload against a schema, failing loudly on drift. */
 function parse<T>(schema: { parse: (value: unknown) => T }, value: unknown): T {
   return schema.parse(value)
+}
+
+async function toggleScheduler(path: string, enabled: boolean): Promise<SchedulerState> {
+  const data = (await request(path, {
+    body: { enabled },
+    method: 'PUT',
+  })) as { scheduler_state: unknown }
+  return parse(SchedulerStateSchema, data.scheduler_state)
 }

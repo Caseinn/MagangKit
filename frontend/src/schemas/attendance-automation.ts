@@ -42,8 +42,10 @@ export const AbsenAutomationResponse = z.object({
   last_run_at: z.string().nullable(),
   last_run_status: AbsenRunStatus,
   next_run_at: z.string().nullable(),
+  scheduler_last_result: z.number().nullable(),
+  scheduler_last_run_at: z.string().nullable(),
+  scheduler_next_run_at: z.string().nullable(),
   scheduler_state: SchedulerState,
-  telegram_configured: z.boolean(),
   today: DailyActivity,
 })
 
