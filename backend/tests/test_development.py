@@ -96,18 +96,18 @@ def test_stipend_claim_reads_bank_account():
         {
             "id": 150782,
             "bank_account": {
-                "account_holder_name": "DITO RIFKI IRAWAN",
-                "account_number": "******7303",
-                "bank_code": "BSI",
-                "bank_id": "722cdadf-3c11-443e-bd55-3b8ecd7efee9",
-                "bank_name": "PT. Bank Syariah Indonesia Tbk",
+                "account_holder_name": "RANI PUTRI",
+                "account_number": "******0000",
+                "bank_code": "CONTOH",
+                "bank_id": "33333333-3333-4333-8333-333333333333",
+                "bank_name": "PT. Bank Contoh Tbk",
             },
         }
     )
-    assert claim.bank_account.holder_name == "DITO RIFKI IRAWAN"
-    assert claim.bank_account.account_number == "******7303"
-    assert claim.bank_account.bank_code == "BSI"
-    assert claim.bank_account.bank_name == "PT. Bank Syariah Indonesia Tbk"
+    assert claim.bank_account.holder_name == "RANI PUTRI"
+    assert claim.bank_account.account_number == "******0000"
+    assert claim.bank_account.bank_code == "CONTOH"
+    assert claim.bank_account.bank_name == "PT. Bank Contoh Tbk"
     assert claim.bank_account.is_empty is False
 
 

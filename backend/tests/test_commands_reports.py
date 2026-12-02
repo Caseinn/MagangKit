@@ -11,8 +11,8 @@ def test_me_outputs_profile(capsys):
     svc = _MeService()
     assert commands.cmd_me(svc) == 0
     out = capsys.readouterr().out
-    assert "Dito Rifki Irawan" in out
-    assert "KOTA ADM. JAKARTA SELATAN" in out
+    assert "Rani Putri" in out
+    assert "KOTA CONTOH" in out
 
 
 def test_me_json_matches_contract(monkeypatch):
@@ -20,9 +20,9 @@ def test_me_json_matches_contract(monkeypatch):
     monkeypatch.setattr(commands, "_print_json", captured.append)
     assert commands.cmd_me(_MeService(), as_json=True) == 0
     payload = captured[0]
-    assert payload["id"] == "8bee3d0a-1849-40da-ae9c-4eca1ed5920e"
+    assert payload["id"] == "11111111-1111-4111-8111-111111111111"
     assert payload["off_days"] == ["SATURDAY", "SUNDAY"]
-    assert payload["latitude"] == "-6.2253422"
+    assert payload["latitude"] == "-6.2"
     assert "photo_url" in payload
 
 
@@ -123,10 +123,10 @@ def test_stipend_json_includes_bank_account(monkeypatch):
     monkeypatch.setattr(commands, "DevelopmentService", lambda: FakeDev())
     assert commands.cmd_stipend(_MeService(), as_json=True) == 0
     bank = captured[0]["claims"][0]["bank_account"]
-    assert bank["account_holder_name"] == "DITO RIFKI IRAWAN"
-    assert bank["account_number"] == "******7303"
-    assert bank["bank_code"] == "BSI"
-    assert bank["bank_name"] == "PT. Bank Syariah Indonesia Tbk"
+    assert bank["account_holder_name"] == "RANI PUTRI"
+    assert bank["account_number"] == "******0000"
+    assert bank["bank_code"] == "CONTOH"
+    assert bank["bank_name"] == "PT. Bank Contoh Tbk"
 
 
 def test_stipend_targets_current_period(monkeypatch):
@@ -184,7 +184,7 @@ def test_json_is_valid_utf8(monkeypatch):
     captured = []
     monkeypatch.setattr(commands, "_print_json", captured.append)
     commands.cmd_me(_MeService(), as_json=True)
-    assert json.loads(json.dumps(captured[0], ensure_ascii=False))["name"] == "Dito Rifki Irawan"
+    assert json.loads(json.dumps(captured[0], ensure_ascii=False))["name"] == "Rani Putri"
 
 
 class _MeService:
@@ -247,10 +247,10 @@ def _claim():
             "rejected_days": 0,
             "ineligible_days": 0,
             "bank_account": {
-                "account_holder_name": "DITO RIFKI IRAWAN",
-                "account_number": "******7303",
-                "bank_code": "BSI",
-                "bank_name": "PT. Bank Syariah Indonesia Tbk",
+                "account_holder_name": "RANI PUTRI",
+                "account_number": "******0000",
+                "bank_code": "CONTOH",
+                "bank_name": "PT. Bank Contoh Tbk",
             },
         }
     )

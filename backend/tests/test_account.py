@@ -24,19 +24,19 @@ def test_day_index_rejects_unknown():
 
 def test_account_parsing():
     account = build_account()
-    assert account.id == "8bee3d0a-1849-40da-ae9c-4eca1ed5920e"
-    assert account.name == "Dito Rifki Irawan"
+    assert account.id == "11111111-1111-4111-8111-111111111111"
+    assert account.name == "Rani Putri"
     assert account.off_days == ["SATURDAY", "SUNDAY"]
     assert account.start_date == "2026-08-10"
     assert account.end_date == "2027-02-09"
-    assert account.latitude == "-6.2253422"
-    assert account.longitude == "106.8175149"
+    assert account.latitude == "-6.2"
+    assert account.longitude == "106.8"
     assert account.province_code == "31"
     assert account.active is True
 
 
 def test_account_location_label_prefers_regency():
-    assert build_account().location_label == "KOTA ADM. JAKARTA SELATAN"
+    assert build_account().location_label == "KOTA CONTOH"
 
 
 def test_account_location_label_falls_back_to_company():
@@ -44,7 +44,7 @@ def test_account_location_label_falls_back_to_company():
         internship_location_regency_name=None,
         internship_location_province_name=None,
     )
-    assert account.location_label == "PT. Bank Syariah Indonesia.tbk"
+    assert account.location_label == "PT. Contoh Nusantara"
 
 
 def test_is_off_day_uses_server_workweek(monkeypatch):
