@@ -39,6 +39,29 @@ export function HistorySkeleton() {
           </div>
         </div>
       </Card>
+
+      <Card className="gap-0 py-0">
+        <div className="flex items-center gap-2 border-b px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <Skeleton className="h-4 w-44 max-w-full" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <Skeleton className="h-5 w-16 shrink-0 rounded-full" />
+        </div>
+
+        <div className="flex flex-col gap-4 px-4 py-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div className="flex flex-col gap-1.5" key={index}>
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-4 w-full" />
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   )
 }

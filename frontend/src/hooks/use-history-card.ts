@@ -70,9 +70,7 @@ export function useHistoryCard({ data, onSubmitted }: useHistoryCardOptions): Hi
     candidate &&
     startDate <= candidate.date &&
     candidate.date <= endDate &&
-    (day
-      ? isSelectable(candidate.state, candidate.date, today)
-      : isEditable(candidate.state, candidate.date, today))
+    isSelectable(candidate.state, candidate.date, today)
       ? candidate
       : null
 
