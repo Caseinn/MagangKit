@@ -11,10 +11,10 @@ from datetime import timedelta
 from app import scheduler, state
 from app.auth.credentials import clear_credentials, get_username, store_credentials
 from app.auth.sso import clear_token_cache
+from app.channels import CHANNEL_BY_ID, CHANNELS
 from app.commands import cmd_absen, manual_texts_missing, readiness_issues, skip_reason
+from app.config import settings
 from app.models.attendance import AttendanceService
-from app.utils import toast
-from app.utils.telegram import notify
 from app.utils.time import now_wib, parse_time, today_str
 
 REMINDER_ISSUE_KEYS = {"reminder_times", "telegram"}
@@ -134,41 +134,13 @@ def reminder_payload() -> dict:
     Returns:
         Reminder channels, last/next run, scheduler state, and reminder times.
     """
-    telegram = state.get_telegram()
     channels = state.get_channels()
     times = sorted(state.get_reminder_times())
     last = state.get_reminder_run()
     info = scheduler.reminder_info(times)
     next_at = _next_run_at(times[0]) if times else None
-    telegram_ready = _telegram_configured(telegram)
-    windows_ready = toast.available()
     return {
-        "channels": [
-            {
-                "configured": telegram_ready,
-                "detail": _channel_detail(
-                    telegram_ready,
-                    channels["telegram"],
-                    "Pengingat dan hasil absen dikirim lewat bot ini.",
-                    "Token bot dan Chat ID diisi di Pengaturan.",
-                ),
-                "enabled": channels["telegram"],
-                "id": "telegram",
-                "label": "Telegram",
-            },
-            {
-                "configured": windows_ready,
-                "detail": _channel_detail(
-                    windows_ready,
-                    channels["windows"],
-                    "Pengingat tampil saat Anda login ke perangkat ini.",
-                    "Notifikasi Windows tidak tersedia di perangkat ini.",
-                ),
-                "enabled": channels["windows"],
-                "id": "windows",
-                "label": "Notifikasi Windows",
-            },
-        ],
+        "channels": [_channel_payload(channel, channels[channel.id]) for channel in CHANNELS],
         "last_run_at": last["at"],
         "last_run_sent": last["status"] == "sent",
         "next_run_at": next_at,
@@ -177,6 +149,26 @@ def reminder_payload() -> dict:
         "scheduler_next_run_at": info["next_run_at"],
         "scheduler_state": scheduler.reminder_state(times),
         "times": times,
+    }
+
+
+def _channel_payload(channel, enabled: bool) -> dict:
+    """Describe one notification channel for the reminder screen.
+
+    Args:
+        channel: Registry entry for the channel.
+        enabled: Whether the user turned the channel on.
+
+    Returns:
+        The channel's configured, enabled, id, label, and detail fields.
+    """
+    ready = channel.configured()
+    return {
+        "configured": ready,
+        "detail": _channel_detail(ready, enabled, channel.ready_detail, channel.missing_detail),
+        "enabled": enabled,
+        "id": channel.id,
+        "label": channel.label,
     }
 
 
@@ -314,6 +306,54 @@ def clear_telegram() -> dict:
     """
     state.clear_telegram()
     return telegram_payload()
+
+
+def ntfy_payload() -> dict:
+    """Return the ntfy settings.
+
+    Returns:
+        The server, topic, and whether both are set.
+    """
+    ntfy = state.get_ntfy()
+    return {
+        "configured": bool(ntfy["server"] and ntfy["topic"]),
+        "server": ntfy["server"],
+        "topic": ntfy["topic"],
+    }
+
+
+def save_ntfy(server: str, topic: str) -> dict:
+    """Persist ntfy settings.
+
+    An empty server falls back to the default server so a topic-only save never
+    blanks it.
+
+    Args:
+        server: ntfy server base URL.
+        topic: Topic the ntfy app subscribes to.
+
+    Returns:
+        The saved settings.
+
+    Raises:
+        ValueError: When the topic is empty.
+    """
+    clean_topic = topic.strip()
+    if not clean_topic:
+        raise ValueError("Topik ntfy wajib diisi")
+    clean_server = server.strip() or settings.ntfy_server
+    state.set_ntfy(clean_server, clean_topic)
+    return ntfy_payload()
+
+
+def clear_ntfy() -> dict:
+    """Remove the stored ntfy topic.
+
+    Returns:
+        The cleared settings.
+    """
+    state.clear_ntfy()
+    return ntfy_payload()
 
 
 def set_clock_in_time(value: str) -> dict:
@@ -479,27 +519,20 @@ def test_reminder(channel_id: str) -> dict:
     """Send a test reminder through one channel.
 
     Args:
-        channel_id: Channel to test, ``telegram`` or ``windows``.
+        channel_id: Channel to test, one of the registry ids.
 
     Returns:
         The result with ``message`` and ``sent``.
     """
-    telegram = state.get_telegram()
+    channel = CHANNEL_BY_ID.get(channel_id)
+    if channel is None:
+        return {"message": "Saluran notifikasi tidak dikenal", "sent": False}
     stamp = now_wib().strftime("%H:%M")
     body = (
         "Saluran notifikasi siap digunakan.\n"
         f"Pesan tes dikirim dari halaman Pengaturan pukul {stamp} WIB."
     )
-    if channel_id == "telegram":
-        if not _telegram_configured(telegram):
-            return {"message": "Notifikasi Telegram belum dikonfigurasi", "sent": False}
-        notify(f"Auto Absen\n\n{body}")
-        return {"message": "Pesan tes Telegram berhasil dikirim", "sent": True}
-    if channel_id == "windows":
-        if toast.show("Auto Absen", body):
-            return {"message": "Notifikasi tes Windows berhasil ditampilkan", "sent": True}
-        return {"message": "Notifikasi Windows gagal ditampilkan", "sent": False}
-    return {"message": "Saluran notifikasi tidak dikenal", "sent": False}
+    return channel.test(body)
 
 
 def dispatch(action: str, payload: dict) -> dict:
@@ -537,6 +570,15 @@ def dispatch(action: str, payload: dict) -> dict:
         )
     if action == "clear-telegram":
         return clear_telegram()
+    if action == "ntfy":
+        return ntfy_payload()
+    if action == "save-ntfy":
+        return save_ntfy(
+            str(payload.get("server", "")),
+            str(payload.get("topic", "")),
+        )
+    if action == "clear-ntfy":
+        return clear_ntfy()
     if action == "set-clock-in":
         return set_clock_in_time(str(payload.get("clock_in_time", "")))
     if action == "set-daily-log":

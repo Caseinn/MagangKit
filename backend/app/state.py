@@ -16,10 +16,23 @@ from app.auth.credentials import (
     get_telegram_token,
     store_telegram_token,
 )
+from app.channels import CHANNEL_IDS
 from app.config import PROJECT_DIR, settings
 from app.utils.permissions import restrict_to_current_user
 
 STATE_FILE = PROJECT_DIR / "app-state.json"
+
+
+def _default_channels() -> dict[str, bool]:
+    """Return every channel id mapped to a disabled state.
+
+    A fresh install must not notify anyone until the user configures a channel
+    and turns it on, so every channel starts off.
+
+    Returns:
+        Channel state keyed by the registry ids, all ``False``.
+    """
+    return {channel_id: False for channel_id in CHANNEL_IDS}
 
 
 def _defaults() -> dict:
@@ -41,7 +54,11 @@ def _defaults() -> dict:
         "telegram": {
             "chat_id": settings.telegram_chat_id,
         },
-        "channels": {"telegram": True, "windows": True},
+        "ntfy": {
+            "server": settings.ntfy_server,
+            "topic": settings.ntfy_topic,
+        },
+        "channels": _default_channels(),
         "last_run": {"at": None, "status": "never"},
         "last_reminder_run": {"at": None, "status": "never"},
     }
@@ -133,6 +150,8 @@ def apply_overrides() -> None:
     settings.obstacles = state["daily_log"]["obstacles"]
     settings.telegram_chat_id = state["telegram"]["chat_id"]
     settings.telegram_bot_token = get_telegram_token()
+    settings.ntfy_server = state["ntfy"]["server"]
+    settings.ntfy_topic = state["ntfy"]["topic"]
 
 
 def get_clock_in_time() -> str:
@@ -179,10 +198,11 @@ def get_channels() -> dict[str, bool]:
     """Return whether each notification channel is enabled.
 
     Returns:
-        Channel state keyed by ``telegram`` and ``windows``. A channel missing
-        from an older state file defaults to enabled.
+        Channel state keyed by every id in the channel registry. A channel the
+        state file does not mention yet, such as one added by an upgrade, starts
+        disabled like a fresh install.
     """
-    channels = {"telegram": True, "windows": True}
+    channels = _default_channels()
     stored = _read().get("channels")
     if isinstance(stored, dict):
         for name in channels:
@@ -195,7 +215,7 @@ def set_channel(channel_id: str, enabled: bool) -> None:
     """Persist whether one notification channel is enabled.
 
     Args:
-        channel_id: Channel to update, ``telegram`` or ``windows``.
+        channel_id: Channel to update, one of the registry ids.
         enabled: Whether reminders may use the channel.
 
     Raises:
@@ -208,6 +228,37 @@ def set_channel(channel_id: str, enabled: bool) -> None:
     channels[channel_id] = enabled
     state = _read()
     state["channels"] = channels
+    _write(state)
+
+
+def get_ntfy() -> dict:
+    """Return the saved ntfy settings.
+
+    Returns:
+        ntfy settings with ``server`` and ``topic``.
+    """
+    return dict(_read()["ntfy"])
+
+
+def set_ntfy(server: str, topic: str) -> None:
+    """Persist new ntfy settings.
+
+    Args:
+        server: ntfy server base URL.
+        topic: Topic that the ntfy app subscribes to.
+
+    Raises:
+        OSError: When the state cannot be written.
+    """
+    state = _read()
+    state["ntfy"] = {"server": server, "topic": topic}
+    _write(state)
+
+
+def clear_ntfy() -> None:
+    """Remove the ntfy topic, keeping the default server."""
+    state = _read()
+    state["ntfy"] = {"server": settings.ntfy_server, "topic": ""}
     _write(state)
 
 

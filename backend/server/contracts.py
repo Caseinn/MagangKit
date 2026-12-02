@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 AttendanceState = Literal["absent", "future", "holiday", "leave", "not_yet", "off_day", "present"]
 SchedulerState = Literal["active", "drift", "missing"]
 LastRunStatus = Literal["failed", "never", "sent", "skipped"]
-ReminderChannelId = Literal["telegram", "windows"]
+ReminderChannelId = Literal["telegram", "ntfy", "windows"]
 
 
 class DailyActivity(BaseModel):
@@ -291,6 +291,21 @@ class TelegramInput(BaseModel):
 
     chat_id: str
     token: str
+
+
+class NtfyConfig(BaseModel):
+    """The ntfy settings."""
+
+    configured: bool
+    server: str
+    topic: str
+
+
+class NtfyInput(BaseModel):
+    """An ntfy settings update."""
+
+    server: str
+    topic: str
 
 
 class DailyLogDefaults(BaseModel):

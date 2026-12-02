@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     obstacles: str = ""
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
+    ntfy_server: str = "https://ntfy.sh"
+    ntfy_topic: str = ""
 
     api_base: str = "https://monev-api.maganghub.kemnaker.go.id/api/v1"
     auth_base: str = "https://account.kemnaker.go.id"

@@ -330,6 +330,36 @@ def create_app() -> FastAPI:
         """
         return _engine_call("clear-telegram")
 
+    @protected.get("/api/ntfy", response_model=contracts.NtfyConfig)
+    def get_ntfy() -> dict:
+        """Return the ntfy settings.
+
+        Returns:
+            The server, topic, and whether both are set.
+        """
+        return _engine_call("ntfy")
+
+    @protected.put("/api/ntfy", response_model=contracts.NtfyConfig)
+    def put_ntfy(body: contracts.NtfyInput) -> dict:
+        """Save the ntfy settings.
+
+        Args:
+            body: The server and topic to save.
+
+        Returns:
+            The saved settings.
+        """
+        return _engine_call("save-ntfy", body.model_dump())
+
+    @protected.delete("/api/ntfy", response_model=contracts.NtfyConfig)
+    def delete_ntfy() -> dict:
+        """Remove the ntfy topic.
+
+        Returns:
+            The cleared settings.
+        """
+        return _engine_call("clear-ntfy")
+
     @protected.get("/api/automation", response_model=contracts.AbsenAutomationResponse)
     def get_automation() -> dict:
         """Return the Absen Otomatis screen payload.

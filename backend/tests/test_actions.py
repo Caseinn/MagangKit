@@ -3,6 +3,7 @@
 import pytest
 
 import app.actions as actions
+import app.channels as channels
 import app.state as state
 
 
@@ -34,10 +35,10 @@ def test_credential_payload_reports_stored_username(monkeypatch):
     assert actions.credential_payload() == {"configured": True, "username": "peserta"}
 
 
-def test_reminder_channels_start_enabled():
+def test_reminder_channels_start_disabled():
     payload = actions.reminder_payload()
     enabled = {channel["id"]: channel["enabled"] for channel in payload["channels"]}
-    assert enabled == {"telegram": True, "windows": True}
+    assert enabled == {"telegram": False, "ntfy": False, "windows": False}
 
 
 def test_set_channel_persists_the_toggle():
@@ -146,6 +147,27 @@ def test_save_telegram_requires_chat_id():
         actions.save_telegram("token:abc", "")
 
 
+def test_save_ntfy_requires_topic():
+    with pytest.raises(ValueError):
+        actions.save_ntfy("https://ntfy.sh", "")
+
+
+def test_save_ntfy_falls_back_to_default_server():
+    payload = actions.save_ntfy("", "contoh-topik")
+    assert payload == {
+        "configured": True,
+        "server": state.settings.ntfy_server,
+        "topic": "contoh-topik",
+    }
+
+
+def test_clear_ntfy_empties_topic():
+    actions.save_ntfy("https://ntfy.sh", "contoh-topik")
+    payload = actions.clear_ntfy()
+    assert payload["configured"] is False
+    assert payload["topic"] == ""
+
+
 def test_dispatch_unknown_action():
     with pytest.raises(ValueError):
         actions.dispatch("nope", {})
@@ -192,7 +214,7 @@ def test_reminder_payload_uses_reminder_run(monkeypatch):
 
 
 def test_reminder_channels_follow_toast_availability(monkeypatch):
-    monkeypatch.setattr(actions.toast, "available", lambda: False)
+    monkeypatch.setattr(channels.toast, "available", lambda: False)
     payload = actions.reminder_payload()
     windows = next(channel for channel in payload["channels"] if channel["id"] == "windows")
     assert windows["configured"] is False
@@ -201,7 +223,7 @@ def test_reminder_channels_follow_toast_availability(monkeypatch):
 def test_test_reminder_windows_shows_toast(monkeypatch):
     calls = []
     monkeypatch.setattr(
-        actions.toast,
+        channels.toast,
         "show",
         lambda title, message: calls.append((title, message)) or True,
     )
@@ -213,7 +235,7 @@ def test_test_reminder_windows_shows_toast(monkeypatch):
 
 
 def test_test_reminder_windows_reports_failure(monkeypatch):
-    monkeypatch.setattr(actions.toast, "show", lambda title, message: False)
+    monkeypatch.setattr(channels.toast, "show", lambda title, message: False)
     assert actions.test_reminder("windows")["sent"] is False
 
 

@@ -5,23 +5,29 @@ import requests
 from app import state
 from app.api.client import TIMEOUT
 from app.config import settings
-from app.utils import toast
 from app.utils.log import log
 
 
-def notify(text: str) -> None:
+def notify(text: str, token: str | None = None, chat_id: str | None = None) -> bool:
     """Send a Telegram message if bot credentials are set.
 
     Does nothing when credentials are missing, and never raises,
-    so a notification failure cannot break the attendance flow.
+    so a notification failure cannot break the attendance flow. The overrides
+    let a caller send with freshly saved settings instead of the settings cached
+    when the process started.
 
     Args:
         text: Message text to send.
+        token: Bot token override, falling back to ``settings``.
+        chat_id: Chat id override, falling back to ``settings``.
+
+    Returns:
+        ``True`` when Telegram accepted the message, ``False`` otherwise.
     """
-    token = settings.telegram_bot_token
-    chat_id = settings.telegram_chat_id
+    token = settings.telegram_bot_token if token is None else token
+    chat_id = settings.telegram_chat_id if chat_id is None else chat_id
     if not token or not chat_id:
-        return
+        return False
     try:
         response = requests.post(
             f"https://api.telegram.org/bot{token}/sendMessage",
@@ -30,8 +36,11 @@ def notify(text: str) -> None:
         )
         if not response.ok:
             log(f"[WARN] Notifikasi Telegram gagal: HTTP {response.status_code}")
+            return False
     except Exception as e:
         log(f"[WARN] Notifikasi Telegram gagal: {_redact(e, token)}")
+        return False
+    return True
 
 
 def _redact(error: Exception, token: str) -> str:
@@ -59,18 +68,18 @@ def log_notify(text: str) -> None:
     """Log a message and push it to the enabled notification channels.
 
     Args:
-        text: Message text to log and send. Telegram and the desktop toast are
-            skipped when the user turned that channel off. The leading log tag
-            stays in the log file but is dropped from the notification so the
-            message reads as plain copy.
+        text: Message text to log and send. Each channel is skipped when the
+            user turned it off. The leading log tag stays in the log file but is
+            dropped from the notification so the message reads as plain copy.
     """
     log(text)
     display = _display_text(text)
     channels = state.get_channels()
-    if channels["telegram"]:
-        notify(display)
-    if channels["windows"]:
-        toast.show("Auto Absen", display)
+    from app.channels import CHANNELS
+
+    for channel in CHANNELS:
+        if channels.get(channel.id):
+            channel.send(display)
 
 
 def _display_text(text: str) -> str:
