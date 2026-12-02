@@ -67,3 +67,17 @@ def test_run_refuses_a_second_instance(monkeypatch, capsys):
 
     assert desktop.run() == 1
     assert json.loads(capsys.readouterr().out)["port"] == 43210
+
+
+def test_ensure_stdio_fills_missing_streams(monkeypatch, tmp_path):
+    monkeypatch.setattr(desktop.sys, "stdout", None)
+    monkeypatch.setattr(desktop.sys, "stderr", None)
+    monkeypatch.setattr(desktop.tempfile, "gettempdir", lambda: str(tmp_path))
+
+    desktop._ensure_stdio()
+    try:
+        assert desktop.sys.stdout is not None
+        assert desktop.sys.stderr is not None
+        assert desktop.sys.stdout is desktop.sys.stderr
+    finally:
+        desktop.sys.stdout.close()

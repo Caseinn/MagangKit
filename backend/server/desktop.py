@@ -10,6 +10,7 @@ server.
 import json
 import os
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -25,6 +26,27 @@ HOST = "127.0.0.1"
 READY_TIMEOUT_SECONDS = 15
 SHUTDOWN_TIMEOUT_SECONDS = 5
 INSTANCE_FILE = Path(tempfile.gettempdir()) / "auto-absen-desktop.json"
+
+
+def _ensure_stdio() -> None:
+    """Give a windowed frozen build valid stdout and stderr streams.
+
+    A windowed executable has no console, so ``sys.stdout`` and ``sys.stderr``
+    are None and uvicorn's logging setup fails. A log in the temporary directory
+    keeps the server's diagnostics without touching the user's data.
+    """
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    sink = open(
+        Path(tempfile.gettempdir()) / "auto-absen-server.log",
+        "a",
+        encoding="utf-8",
+        buffering=1,
+    )
+    if sys.stdout is None:
+        sys.stdout = sink
+    if sys.stderr is None:
+        sys.stderr = sink
 
 
 def free_port(host: str = HOST) -> int:
@@ -163,6 +185,7 @@ def run(port: int = 0, port_file: str = "") -> int:
     Returns:
         ``0`` on a clean shutdown, ``1`` when an instance is already running.
     """
+    _ensure_stdio()
     existing = running_port()
     if existing is not None:
         print(json.dumps({"port": existing, "already_running": True}), flush=True)

@@ -267,3 +267,10 @@ def test_static_candidate_accepts_build_file(tmp_path, monkeypatch):
     (build / "index.html").write_text("ok", encoding="utf-8")
     monkeypatch.setattr(server_main, "FRONTEND_DIST", build)
     assert server_main._static_candidate("index.html") == (build / "index.html").resolve()
+
+
+def test_frontend_dist_uses_bundle_when_frozen(monkeypatch, tmp_path):
+    monkeypatch.setattr(server_main.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(server_main.sys, "_MEIPASS", str(tmp_path), raising=False)
+
+    assert server_main._frontend_dist() == tmp_path / "frontend" / "dist"

@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import io
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -286,6 +287,22 @@ def _worker_response(request: dict, svc: AttendanceService) -> dict:
         return {"ok": False, "error": user_error_text(exc)}
 
 
+def _worker_stdout():
+    """Return the stream worker replies are written to.
+
+    A windowed frozen build has no console and therefore no ``sys.stdout``, but
+    the parent process still gives the worker a stdout pipe. Falling back to the
+    pipe handle keeps the protocol working there.
+
+    Returns:
+        A writable text stream.
+    """
+    if sys.stdout is not None:
+        return sys.stdout
+    sys.stdout = os.fdopen(1, "w", encoding="utf-8", buffering=1)
+    return sys.stdout
+
+
 def _run_worker() -> None:
     """Serve engine requests from stdin as JSON lines until stdin closes.
 
@@ -294,7 +311,7 @@ def _run_worker() -> None:
     request; each response is one line on stdout.
     """
     svc = AttendanceService()
-    real_stdout = sys.stdout
+    real_stdout = _worker_stdout()
     for line in sys.stdin:
         line = line.strip()
         if not line:

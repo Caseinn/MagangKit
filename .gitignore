@@ -36,6 +36,7 @@ logs/
 
 # PyInstaller
 *.spec
+!backend/pyinstaller.spec
 
 # Node / frontend
 node_modules/

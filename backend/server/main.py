@@ -10,6 +10,7 @@ Siapkerja credential stays in the OS keyring for the engine to use.
 """
 
 import secrets
+import sys
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from urllib.parse import urlparse
@@ -23,7 +24,22 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from server import contracts
 from server.engine import EngineError, api_action, read_action
 
-FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+def _frontend_dist() -> Path:
+    """Return the directory that holds the built frontend.
+
+    Returns:
+        ``frontend/dist`` beside the repository in development, or inside the
+        frozen bundle when packaged.
+    """
+    if getattr(sys, "frozen", False):
+        base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    else:
+        base = Path(__file__).resolve().parents[2]
+    return base / "frontend" / "dist"
+
+
+FRONTEND_DIST = _frontend_dist()
 
 SESSION_COOKIE = "auto_absen_session"
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
