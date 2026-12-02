@@ -38,9 +38,10 @@ class CurriculumPeriod:
         self.start_date: str = period.get("start_date") or ""
         self.end_date: str = period.get("end_date") or ""
         self.month_number: int | None = period.get("month_number")
-        self.source: str = (data.get("curriculum") or {}).get("source") or ""
+        curriculum = data.get("curriculum") or {}
+        self.source: str = curriculum.get("source") or ""
         self.materials: list[CurriculumMaterial] = [
-            CurriculumMaterial(row) for row in (data.get("curriculum") or {}).get("materials") or []
+            CurriculumMaterial(row) for row in curriculum.get("materials") or []
         ]
         self.learning_focus: str | None = data.get("learning_focus")
         self.report_state: str | None = data.get("monthly_report_state")
