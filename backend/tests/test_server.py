@@ -1,0 +1,150 @@
+"""Tests for the App API endpoints and session gate."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+import server.main as server_main
+from server.engine import EngineError
+
+
+@pytest.fixture
+def client():
+    """Return a test client with the engine calls stubbed out."""
+    return TestClient(server_main.create_app())
+
+
+def _stub_api(monkeypatch, result=None, error=None):
+    """Replace the app engine bridge with a stub."""
+
+    def _call(action, payload=None):
+        if error:
+            raise EngineError(error)
+        return result
+
+    monkeypatch.setattr(server_main, "api_action", _call)
+
+
+def _stub_read(monkeypatch, result=None, error=None):
+    """Replace the read engine bridge with a stub."""
+
+    def _call(action, extra=None):
+        if error:
+            raise EngineError(error)
+        return result
+
+    monkeypatch.setattr(server_main, "read_action", _call)
+
+
+def _login(client, monkeypatch, name="Peserta", username="peserta"):
+    """Authenticate the test client through the stubbed engine."""
+    _stub_api(monkeypatch, {"name": name, "username": username})
+    response = client.post("/api/login", json={"username": username, "password": "sandi"})
+    assert response.status_code == 200
+    return response
+
+
+def test_session_starts_unauthenticated(client):
+    response = client.get("/api/session")
+    assert response.status_code == 200
+    assert response.json()["authenticated"] is False
+
+
+def test_protected_endpoint_requires_login(client):
+    response = client.get("/api/automation")
+    assert response.status_code == 401
+
+
+def test_login_marks_session_authenticated(client, monkeypatch):
+    _login(client, monkeypatch)
+    response = client.get("/api/session")
+    assert response.json() == {"authenticated": True, "username": "peserta"}
+
+
+def test_protected_endpoint_works_after_login(client, monkeypatch):
+    _login(client, monkeypatch)
+    _stub_api(monkeypatch, {"scheduler_state": "active"})
+    response = client.get("/api/scheduler")
+    assert response.status_code == 200
+    assert response.json() == {"scheduler_state": "active"}
+
+
+def test_login_rejection_is_401(client, monkeypatch):
+    _stub_api(monkeypatch, error="kredensial salah")
+    response = client.post("/api/login", json={"username": "peserta", "password": "salah"})
+    assert response.status_code == 401
+
+
+def test_logout_clears_session(client, monkeypatch):
+    _login(client, monkeypatch)
+    client.delete("/api/session")
+    assert client.get("/api/session").json()["authenticated"] is False
+    assert client.get("/api/automation").status_code == 401
+
+
+def test_login_passes_payload(client, monkeypatch):
+    seen = {}
+
+    def _call(action, payload=None):
+        seen["action"] = action
+        seen["payload"] = payload
+        return {"name": "Peserta", "username": payload["username"]}
+
+    monkeypatch.setattr(server_main, "api_action", _call)
+    client.post("/api/login", json={"username": "peserta", "password": "sandi"})
+    assert seen["action"] == "login"
+    assert seen["payload"] == {"username": "peserta", "password": "sandi"}
+
+
+def test_engine_error_maps_to_400(client, monkeypatch):
+    _login(client, monkeypatch)
+    _stub_api(monkeypatch, error="Jam absen tidak valid")
+    response = client.put("/api/automation/clock-in", json={"clock_in_time": "99:99"})
+    assert response.status_code == 400
+
+
+def test_read_engine_error_maps_to_502(client, monkeypatch):
+    _login(client, monkeypatch)
+    _stub_read(monkeypatch, error="Engine gagal")
+    response = client.get("/api/dashboard")
+    assert response.status_code == 502
+
+
+def test_test_reminder_passes_channel_id(client, monkeypatch):
+    _login(client, monkeypatch)
+    seen = {}
+
+    def _call(action, payload=None):
+        seen["action"] = action
+        seen["payload"] = payload
+        return {"message": "ok", "sent": True}
+
+    monkeypatch.setattr(server_main, "api_action", _call)
+    response = client.post("/api/reminder/test", json={"channel_id": "telegram"})
+    assert response.status_code == 200
+    assert seen == {"action": "test-reminder", "payload": {"channel_id": "telegram"}}
+
+
+def test_test_reminder_rejects_unknown_channel(client, monkeypatch):
+    _login(client, monkeypatch)
+    response = client.post("/api/reminder/test", json={"channel_id": "email"})
+    assert response.status_code == 422
+
+
+def test_reports_endpoint_returns_list(client, monkeypatch):
+    _login(client, monkeypatch)
+    _stub_read(
+        monkeypatch,
+        [
+            {
+                "curriculum_grades": [{"grade": "EXCELLENT", "subject": "X"}],
+                "end_date": "2026-11-09",
+                "grades": {"attitude": "EXCELLENT"},
+                "mentor_feedback": "ok",
+                "start_date": "2026-10-10",
+                "state": "COMPLETED",
+            }
+        ],
+    )
+    response = client.get("/api/reports")
+    assert response.status_code == 200
+    assert response.json()[0]["grades"]["attitude"] == "EXCELLENT"

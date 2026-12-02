@@ -6,10 +6,6 @@ from app.utils.time import date_str
 from tests.support import FakeAttendanceService, build_account
 
 
-def _stub_svc(**kwargs):
-    return FakeAttendanceService(**kwargs)
-
-
 def test_absen_skips_on_off_day(fill_env, freeze_weekday, capsys):
     fill_env()
     freeze_weekday(5)
@@ -71,7 +67,7 @@ def test_absen_fails_without_env(monkeypatch, capsys):
     for key in ("siapkerja_username", "siapkerja_password", "activity_log"):
         monkeypatch.setattr(commands.settings, key, "")
     monkeypatch.setattr(commands, "notify", lambda text: None)
-    assert commands.cmd_absen(_stub_svc()) == 1
+    assert commands.cmd_absen(FakeAttendanceService()) == 1
     assert "[FAIL]" in capsys.readouterr().out
 
 
@@ -79,7 +75,7 @@ def test_remind_skips_when_already_absent(freeze_weekday, no_holiday, monkeypatc
     freeze_weekday(2)
     sent = []
     monkeypatch.setattr(commands, "log_notify", sent.append)
-    svc = _stub_svc(logs={date_str(0): DailyLog({"id": 1, "date": date_str(0)})})
+    svc = FakeAttendanceService(logs={date_str(0): DailyLog({"id": 1, "date": date_str(0)})})
     assert commands.cmd_remind(svc) == 0
     assert sent == []
     assert "Sudah absen" in capsys.readouterr().out
@@ -89,7 +85,7 @@ def test_remind_notifies_when_missing(freeze_weekday, no_holiday, monkeypatch):
     freeze_weekday(2)
     sent = []
     monkeypatch.setattr(commands, "log_notify", sent.append)
-    assert commands.cmd_remind(_stub_svc()) == 0
+    assert commands.cmd_remind(FakeAttendanceService()) == 0
     assert "[REMIND]" in sent[0]
     assert date_str(0) in sent[0]
 
@@ -98,6 +94,6 @@ def test_remind_skips_on_weekend(freeze_weekday, monkeypatch, capsys):
     freeze_weekday(5)
     sent = []
     monkeypatch.setattr(commands, "log_notify", sent.append)
-    assert commands.cmd_remind(_stub_svc()) == 0
+    assert commands.cmd_remind(FakeAttendanceService()) == 0
     assert sent == []
     assert "[SKIP]" in capsys.readouterr().out
