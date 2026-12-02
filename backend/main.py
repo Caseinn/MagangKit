@@ -44,6 +44,7 @@ ACTIONS = [
     "doctor",
     "api",
     "worker",
+    "app",
 ]
 
 
@@ -90,6 +91,17 @@ def _build_parser() -> argparse.ArgumentParser:
         "--input",
         default="",
         help="JSON request body for an app action",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help="Port for the desktop app, or 0 to pick a free one",
+    )
+    parser.add_argument(
+        "--port-file",
+        default="",
+        help="Path that receives the desktop app's bound port as JSON",
     )
     return parser
 
@@ -307,6 +319,11 @@ def main() -> None:
     if args.action == "worker":
         _run_worker()
         return
+
+    if args.action == "app":
+        from server.desktop import run as run_desktop
+
+        sys.exit(run_desktop(port=args.port, port_file=args.port_file))
 
     if args.action == "doctor":
         sys.exit(cmd_doctor())

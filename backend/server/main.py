@@ -212,6 +212,18 @@ def create_app() -> FastAPI:
         if not _has_session(session, request):
             raise HTTPException(status_code=401, detail="Belum masuk. Silakan login kembali.")
 
+    @app.get("/api/health")
+    def get_health() -> dict:
+        """Report that the local API is accepting requests.
+
+        The desktop shell polls this before it opens the window, so it can wait
+        for the sidecar to finish starting.
+
+        Returns:
+            A constant readiness payload.
+        """
+        return {"ok": True}
+
     @app.get("/api/session", response_model=contracts.SessionStatus)
     def get_session(request: Request) -> dict:
         """Return whether the app is authenticated for this launch.
