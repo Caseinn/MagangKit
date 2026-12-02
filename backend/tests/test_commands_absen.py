@@ -1,6 +1,7 @@
 """Tests for the absen and remind commands."""
 
 import app.commands as commands
+import app.state as state
 from app.models.attendance import DailyLog
 from app.utils.time import date_str
 from tests.support import FakeAttendanceService, build_account
@@ -19,6 +20,7 @@ def test_absen_skips_on_off_day(fill_env, freeze_weekday, capsys):
 
     assert commands.cmd_absen(StubService()) == 0
     assert "[SKIP]" in capsys.readouterr().out
+    assert state.get_attendance_run()["status"] == "skipped"
 
 
 def test_absen_proceeds_on_workday(fill_env, freeze_weekday, no_holiday, monkeypatch):
@@ -39,6 +41,7 @@ def test_absen_proceeds_on_workday(fill_env, freeze_weekday, no_holiday, monkeyp
             return {"ok": True}
 
     assert commands.cmd_absen(StubService()) == 0
+    assert state.get_attendance_run()["status"] == "sent"
     assert sent[0][0] == date_str(0)
     assert sent[0][1]["activity_log"] == "aktivitas"
 
@@ -60,6 +63,7 @@ def test_absen_skips_when_already_absent(fill_env, freeze_weekday, no_holiday, m
             raise AssertionError("tidak boleh kirim absen ulang")
 
     assert commands.cmd_absen(StubService()) == 0
+    assert state.get_attendance_run()["status"] == "skipped"
     assert sent == ["[OK] Sudah absen hari ini."]
 
 
@@ -68,6 +72,7 @@ def test_absen_fails_without_env(monkeypatch, capsys):
         monkeypatch.setattr(commands.settings, key, "")
     monkeypatch.setattr(commands, "notify", lambda text: None)
     assert commands.cmd_absen(FakeAttendanceService()) == 1
+    assert state.get_attendance_run()["status"] == "failed"
     assert "[FAIL]" in capsys.readouterr().out
 
 
@@ -77,6 +82,7 @@ def test_remind_skips_when_already_absent(freeze_weekday, no_holiday, monkeypatc
     monkeypatch.setattr(commands, "log_notify", sent.append)
     svc = FakeAttendanceService(logs={date_str(0): DailyLog({"id": 1, "date": date_str(0)})})
     assert commands.cmd_remind(svc) == 0
+    assert state.get_reminder_run()["status"] == "skipped"
     assert sent == []
     assert "Sudah absen" in capsys.readouterr().out
 
@@ -86,6 +92,7 @@ def test_remind_notifies_when_missing(freeze_weekday, no_holiday, monkeypatch):
     sent = []
     monkeypatch.setattr(commands, "log_notify", sent.append)
     assert commands.cmd_remind(FakeAttendanceService()) == 0
+    assert state.get_reminder_run()["status"] == "sent"
     assert "[REMIND]" in sent[0]
     assert date_str(0) in sent[0]
 
@@ -95,5 +102,6 @@ def test_remind_skips_on_weekend(freeze_weekday, monkeypatch, capsys):
     sent = []
     monkeypatch.setattr(commands, "log_notify", sent.append)
     assert commands.cmd_remind(FakeAttendanceService()) == 0
+    assert state.get_reminder_run()["status"] == "skipped"
     assert sent == []
     assert "[SKIP]" in capsys.readouterr().out

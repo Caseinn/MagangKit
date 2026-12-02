@@ -108,7 +108,7 @@ def automation_payload() -> dict:
         Clock-in time, daily log defaults, readiness issues, last/next run, the
         scheduler state, and today's state.
     """
-    last = state.get_last_run()
+    last = state.get_attendance_run()
     clock_in = state.get_clock_in_time()
     registered = scheduler.attendance_registered()
     issues = [issue for issue in readiness_issues() if issue["key"] not in REMINDER_ISSUE_KEYS]
@@ -133,7 +133,7 @@ def reminder_payload() -> dict:
     telegram = state.get_telegram()
     channels = state.get_channels()
     times = sorted(state.get_reminder_times())
-    last = state.get_last_run()
+    last = state.get_reminder_run()
     next_at = _next_run_at(times[0]) if times else None
     telegram_ready = _telegram_configured(telegram)
     windows_ready = toast.available()
@@ -400,13 +400,18 @@ def _record_attendance_run(texts: dict) -> dict:
             and ``obstacles``.
 
     Returns:
-        The run result with ``date``, ``message``, and ``sent``.
+        The run result with ``date``, ``message``, ``sent``, and ``skipped``.
     """
     code = cmd_absen(AttendanceService(), texts=texts)
-    sent = code == 0
-    state.set_last_run(now_wib().isoformat(), "sent" if sent else "failed")
-    message = "Absen hari ini terkirim" if sent else "Absen hari ini gagal dikirim"
-    return {"date": today_str(), "message": message, "sent": sent}
+    sent = state.get_attendance_run()["status"] == "sent"
+    skipped = code == 0 and not sent
+    if sent:
+        message = "Absen hari ini terkirim"
+    elif skipped:
+        message = "Absen hari ini dilewati"
+    else:
+        message = "Absen hari ini gagal dikirim"
+    return {"date": today_str(), "message": message, "sent": sent, "skipped": skipped}
 
 
 def run_absen_now() -> dict:

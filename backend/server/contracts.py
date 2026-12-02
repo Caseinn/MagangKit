@@ -393,6 +393,7 @@ class AbsenRunResult(BaseModel):
     date: str
     message: str
     sent: bool
+    skipped: bool
 
 
 class ManualAbsenInput(BaseModel):

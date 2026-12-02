@@ -156,6 +156,19 @@ def test_run_absen_now_records_sent(monkeypatch):
     assert result["message"] == "Absen hari ini terkirim"
 
 
+def test_run_absen_now_reports_skipped(monkeypatch):
+    monkeypatch.setattr(actions, "AttendanceService", lambda: object())
+
+    def _cmd(svc, texts=None):
+        state.set_attendance_run("2026-01-01T16:00:00+07:00", "skipped")
+        return 0
+
+    monkeypatch.setattr(actions, "cmd_absen", _cmd)
+    result = actions.run_absen_now()
+    assert result["sent"] is False
+    assert result["message"] == "Absen hari ini dilewati"
+
+
 def test_reminder_payload_uses_reminder_run(monkeypatch):
     state.set_attendance_run("2026-01-01T00:00:00+07:00", "sent")
     state.set_reminder_run("2026-01-02T00:00:00+07:00", "skipped")

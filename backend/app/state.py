@@ -35,6 +35,7 @@ def _defaults() -> dict:
         },
         "channels": {"telegram": True, "windows": True},
         "last_run": {"at": None, "status": "never"},
+        "last_reminder_run": {"at": None, "status": "never"},
     }
 
 
@@ -222,17 +223,45 @@ def set_telegram(bot_token: str, chat_id: str) -> None:
     _write(state)
 
 
-def get_last_run() -> dict:
-    """Return the last automatic run outcome.
+def _get_run(key: str) -> dict:
+    """Return a stored run record.
+
+    Args:
+        key: State key holding the run record.
 
     Returns:
-        The last run with ``at`` (ISO timestamp or None) and ``status``.
+        The record with ``at`` (ISO timestamp or None) and ``status``.
     """
-    return dict(_read()["last_run"])
+    return dict(_read()[key])
 
 
-def set_last_run(at: str | None, status: str) -> None:
-    """Persist the last automatic run outcome.
+def _set_run(key: str, at: str | None, status: str) -> None:
+    """Persist a run record.
+
+    Args:
+        key: State key holding the run record.
+        at: ISO timestamp of the run, or None.
+        status: Run status such as ``sent``, ``skipped``, or ``failed``.
+
+    Raises:
+        OSError: When the state cannot be written.
+    """
+    state = _read()
+    state[key] = {"at": at, "status": status}
+    _write(state)
+
+
+def get_attendance_run() -> dict:
+    """Return the last attendance run outcome.
+
+    Returns:
+        The last attendance run with ``at`` and ``status``.
+    """
+    return _get_run("last_run")
+
+
+def set_attendance_run(at: str | None, status: str) -> None:
+    """Persist the last attendance run outcome.
 
     Args:
         at: ISO timestamp of the run, or None.
@@ -241,6 +270,26 @@ def set_last_run(at: str | None, status: str) -> None:
     Raises:
         OSError: When the state cannot be written.
     """
-    state = _read()
-    state["last_run"] = {"at": at, "status": status}
-    _write(state)
+    _set_run("last_run", at, status)
+
+
+def get_reminder_run() -> dict:
+    """Return the last reminder run outcome.
+
+    Returns:
+        The last reminder run with ``at`` and ``status``.
+    """
+    return _get_run("last_reminder_run")
+
+
+def set_reminder_run(at: str | None, status: str) -> None:
+    """Persist the last reminder run outcome.
+
+    Args:
+        at: ISO timestamp of the run, or None.
+        status: Run status such as ``sent``, ``skipped``, or ``failed``.
+
+    Raises:
+        OSError: When the state cannot be written.
+    """
+    _set_run("last_reminder_run", at, status)

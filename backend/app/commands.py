@@ -4,7 +4,7 @@ import json
 from datetime import date as Date
 from datetime import timedelta
 
-from app import scheduler
+from app import scheduler, state
 from app.auth.credentials import get_password, get_username
 from app.config import settings
 from app.models.attendance import (
@@ -48,6 +48,24 @@ STATE_LABEL = {
 
 NO_PERIOD_MESSAGE = "[FAIL] Periode magang tidak ditemukan pada profil."
 ALREADY_ABSEN_MESSAGE = "[OK] Sudah absen hari ini."
+
+
+def _mark_attendance(status: str) -> None:
+    """Record the outcome of an attendance run.
+
+    Args:
+        status: Run status such as ``sent``, ``skipped``, or ``failed``.
+    """
+    state.set_attendance_run(now_wib().isoformat(), status)
+
+
+def _mark_reminder(status: str) -> None:
+    """Record the outcome of a reminder run.
+
+    Args:
+        status: Run status such as ``sent``, ``skipped``, or ``failed``.
+    """
+    state.set_reminder_run(now_wib().isoformat(), status)
 
 
 def _day_index(name: str) -> int | None:
@@ -234,12 +252,14 @@ def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> in
     """
     if texts is None:
         if not validate_env():
+            _mark_attendance("failed")
             notify("[FAIL] Konfigurasi tidak lengkap. Cek absen.log untuk detail.")
             return 1
         payload_texts = _texts()
     else:
         missing = manual_texts_missing(texts)
         if missing:
+            _mark_attendance("failed")
             log(f"[FAIL] Kolom berikut wajib diisi: {', '.join(missing)}")
             return 1
         payload_texts = {
@@ -250,9 +270,11 @@ def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> in
     account = svc.me()
     reason = skip_reason(account)
     if reason:
+        _mark_attendance("skipped")
         log(f"[SKIP] {reason}. Absen dilewati.")
         return 0
     if svc.get_log(today_str()):
+        _mark_attendance("skipped")
         log_notify(ALREADY_ABSEN_MESSAGE)
         return 0
     try:
@@ -262,10 +284,13 @@ def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> in
         )
     except Exception as exc:
         if getattr(exc, "status_code", None) == 409:
+            _mark_attendance("skipped")
             log_notify(ALREADY_ABSEN_MESSAGE)
             return 0
+        _mark_attendance("failed")
         log_notify(f"[FAIL] {user_error_text(exc)}")
         return 1
+    _mark_attendance("sent")
     log_notify(f"[OK] Absen {today_str()} berhasil terkirim.")
     return 0
 
@@ -283,11 +308,14 @@ def cmd_remind(svc: AttendanceService) -> int:
     account = svc.me()
     reason = skip_reason(account)
     if reason:
+        _mark_reminder("skipped")
         log(f"[SKIP] {reason}. Pengingat dilewati.")
         return 0
     if svc.get_log(today_str()):
+        _mark_reminder("skipped")
         log(f"[OK] Sudah absen pada {today_str()}. Pengingat tidak dikirim.")
         return 0
+    _mark_reminder("sent")
     log_notify(
         f"[REMIND] Belum absen MagangHub untuk {today_str()} "
         f"(pukul {now_wib().strftime('%H:%M')} WIB). Segera kirim absen hari ini."
