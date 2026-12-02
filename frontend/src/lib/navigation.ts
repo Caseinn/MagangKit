@@ -66,8 +66,8 @@ export function findNavigationItem(view: NavigationView): NavigationItem {
   return item
 }
 
-/** Resolves a URL pathname to its navigation view, defaulting to the dashboard. */
-export function findViewByPath(pathname: string): NavigationView {
+/** Resolves a URL pathname to its navigation view, or undefined when unmatched. */
+export function findViewByPath(pathname: string): NavigationView | undefined {
   const normalised = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
-  return navigationItems.find((item) => item.path === normalised)?.view ?? 'dashboard'
+  return navigationItems.find((item) => item.path === normalised)?.view
 }

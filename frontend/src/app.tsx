@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 
 import type { LoginResult } from '@/types/auth'
+import type { NavigationView } from '@/types/navigation'
 
 import { AppFooter } from '@/components/layout/app-footer'
 import { AppHeader } from '@/components/layout/app-header'
@@ -13,7 +14,7 @@ import { useDocumentMeta } from '@/hooks/use-document-meta'
 import { usePreloader } from '@/hooks/use-preloader'
 import { useProfile } from '@/hooks/use-profile'
 import { useSession } from '@/hooks/use-session'
-import { viewDescriptions } from '@/lib/document-meta'
+import { NOT_FOUND_DESCRIPTION, NOT_FOUND_TITLE, viewDescriptions } from '@/lib/document-meta'
 import { findGroupLabel, findNavigationItem, findViewByPath } from '@/lib/navigation'
 import { readSidebarOpen } from '@/lib/sidebar-state'
 import { AbsenPage } from '@/pages/absen-page'
@@ -22,6 +23,7 @@ import { DashboardPage } from '@/pages/dashboard-page'
 import { EvaluationPage } from '@/pages/evaluation-page'
 import { HistoryPage } from '@/pages/history-page'
 import { LoginPage } from '@/pages/login-page'
+import { NotFoundPage } from '@/pages/not-found-page'
 import { ProfilePage } from '@/pages/profile-page'
 import { ReminderPage } from '@/pages/reminder-page'
 import { SettingsPage } from '@/pages/settings-page'
@@ -76,7 +78,7 @@ export function App() {
           <Route element={<StipendPage />} path="/uang-saku" />
           <Route element={<ProfilePage />} path="/profil" />
           <Route element={<SettingsPage />} path="/pengaturan" />
-          <Route element={<Navigate replace to="/" />} path="*" />
+          <Route element={<NotFoundPage />} path="*" />
         </Route>
       </Routes>
     </>
@@ -86,15 +88,21 @@ export function App() {
 function AppShell() {
   const { profile } = useProfile()
   const location = useLocation()
-  const activeView = findViewByPath(location.pathname)
-  const activeItem = findNavigationItem(activeView)
-  useDocumentMeta(activeItem.label, viewDescriptions[activeView])
+  const activeView: NavigationView | undefined = findViewByPath(location.pathname)
+  const activeItem = activeView ? findNavigationItem(activeView) : undefined
+  useDocumentMeta(
+    activeItem?.label ?? NOT_FOUND_TITLE,
+    activeView ? viewDescriptions[activeView] : NOT_FOUND_DESCRIPTION,
+  )
 
   return (
     <SidebarProvider defaultOpen={readSidebarOpen()}>
       <AppSidebar activeView={activeView} profile={profile} />
       <SidebarInset className="bg-muted/40">
-        <AppHeader groupLabel={findGroupLabel(activeView)} title={activeItem.label} />
+        <AppHeader
+          groupLabel={activeView ? findGroupLabel(activeView) : undefined}
+          title={activeItem?.label ?? NOT_FOUND_TITLE}
+        />
         <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 pt-4 md:px-6">
           <div className="flex flex-1 flex-col gap-4">
             <Outlet />

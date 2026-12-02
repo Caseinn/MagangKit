@@ -5,6 +5,10 @@ export const SITE_NAME = 'Auto Absen MagangHub'
 export const LOGIN_DESCRIPTION =
   'Masuk ke Auto Absen MagangHub dengan akun Siapkerja untuk mengaktifkan absen otomatis.'
 
+export const NOT_FOUND_TITLE = 'Halaman Tidak Ditemukan'
+
+export const NOT_FOUND_DESCRIPTION = 'Alamat yang Anda buka tidak tersedia di aplikasi ini.'
+
 export const viewDescriptions: Record<NavigationView, string> = {
   'auto-attendance': 'Atur jam absen otomatis, teks laporan harian, dan status penjadwalan absen.',
   'auto-reminder': 'Atur pengingat absen lewat Telegram dan jadwal pengingat otomatis.',

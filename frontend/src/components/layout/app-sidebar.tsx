@@ -33,7 +33,7 @@ import {
 import { navigationGroups } from '@/lib/navigation'
 
 interface AppSidebarProps {
-  activeView: NavigationView
+  activeView: NavigationView | undefined
   profile: MagangHubProfile
 }
 
