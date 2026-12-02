@@ -167,6 +167,15 @@ def test_dashboard_includes_clock_in_time(monkeypatch, freeze_weekday, no_holida
     assert captured[0]["clock_in_time"] == "16:00"
 
 
+def test_dashboard_includes_scheduler_state(monkeypatch, freeze_weekday, no_holiday):
+    freeze_weekday(2)
+    monkeypatch.setattr(commands.scheduler, "scheduler_state", lambda: "active")
+    captured = []
+    monkeypatch.setattr(commands, "_print_json", captured.append)
+    assert commands.cmd_dashboard(_service({}, {}), as_json=True) == 0
+    assert captured[0]["scheduler_state"] == "active"
+
+
 def test_dashboard_fails_without_period(monkeypatch):
     account = build_account(internship_start_date=None)
     captured = []

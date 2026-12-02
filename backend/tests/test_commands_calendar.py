@@ -48,16 +48,19 @@ def test_calendar_ignores_unknown_period(monkeypatch, freeze_weekday, no_holiday
     assert captured[0]["active_period"] == "2026-11-10"
 
 
-def test_calendar_rows_cover_only_active_period(monkeypatch, freeze_weekday, no_holiday):
+def test_calendar_rows_cover_every_period(monkeypatch, freeze_weekday, no_holiday):
     freeze_weekday(2)
     captured = []
     monkeypatch.setattr(commands, "_print_json", captured.append)
     assert commands.cmd_calendar(_service(), period="2026-09-10", as_json=True) == 0
 
-    rows = captured[0]["rows"]
-    assert rows[0]["date"] == "2026-09-10"
-    assert rows[-1]["date"] == "2026-10-09"
-    assert all("2026-09-10" <= row["date"] <= "2026-10-09" for row in rows)
+    payload = captured[0]
+    rows = payload["rows"]
+    assert rows[0]["date"] == payload["periods"][0]["start_date"]
+    assert rows[-1]["date"] == payload["periods"][-1]["end_date"]
+    for period in payload["periods"]:
+        inside = [row for row in rows if period["start_date"] <= row["date"] <= period["end_date"]]
+        assert inside, f"periode {period['start_date']} kosong"
 
 
 def test_calendar_rows_are_chronological(monkeypatch, freeze_weekday, no_holiday):

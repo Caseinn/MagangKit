@@ -4,6 +4,7 @@ import json
 from datetime import date as Date
 from datetime import timedelta
 
+from app import scheduler
 from app.auth.credentials import get_password, get_username
 from app.config import settings
 from app.models.attendance import (
@@ -583,6 +584,7 @@ def cmd_dashboard(svc: AttendanceService, as_json: bool = False) -> int:
             "issues": issues,
         },
         "clock_in_time": settings.clock_in_time,
+        "scheduler_state": scheduler.scheduler_state(),
     }
 
     if as_json:
@@ -599,18 +601,24 @@ def cmd_dashboard(svc: AttendanceService, as_json: bool = False) -> int:
 
 
 def _calendar_payload(rows: list[dict], periods: list[dict], active: dict) -> dict:
-    """Shape the Riwayat calendar payload for one internship period.
+    """Shape the Riwayat calendar payload.
+
+    Every period's day rows are returned so switching between period tabs
+    shows that month's days instead of an empty grid; the active period only
+    decides which tab opens first.
 
     Args:
         rows: Joined day rows covering the whole internship.
         periods: Every internship period in chronological order.
-        active: The period the calendar shows.
+        active: The period the calendar opens on.
 
     Returns:
-        The active period, every period label, the account workweek, and the
-        active period's day rows in chronological order.
+        The active period, every period label, and the day rows of every
+        period in chronological order.
     """
-    inside = [row for row in rows if active["start_date"] <= row["date"] <= active["end_date"]]
+    first = periods[0]["start_date"] if periods else active["start_date"]
+    last = periods[-1]["end_date"] if periods else active["end_date"]
+    inside = [row for row in rows if first <= row["date"] <= last]
     return {
         "active_period": active["start_date"],
         "periods": [
