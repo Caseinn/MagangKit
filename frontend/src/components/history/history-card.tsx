@@ -1,4 +1,4 @@
-import type { HistoryPeriodView } from '@/hooks/use-history-panel'
+﻿import type { HistoryPeriodView } from '@/hooks/use-history-card'
 import type { AttendanceCounts } from '@/lib/history'
 import type { CalendarDay } from '@/types/history'
 
@@ -12,7 +12,7 @@ import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { formatDateRange } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-interface HistoryPanelProps {
+interface HistoryCardProps {
   periods: HistoryPeriodView[]
   select: (day: CalendarDay) => void
   selected: CalendarDay | null
@@ -23,7 +23,7 @@ interface HistoryPanelProps {
   today: string
 }
 
-export function HistoryPanel({
+export function HistoryCard({
   periods,
   select,
   selected,
@@ -32,7 +32,7 @@ export function HistoryPanel({
   startDate,
   submitted,
   today,
-}: HistoryPanelProps) {
+}: HistoryCardProps) {
   return (
     <div className="flex flex-1 flex-col gap-4">
       <Card className="gap-0 py-0">

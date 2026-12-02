@@ -1,12 +1,12 @@
-import { HistoryPanel } from '@/components/history/history-panel'
+import { HistoryCard } from '@/components/history/history-card'
 import { HistorySkeleton } from '@/components/history/history-skeleton'
 import { ErrorState } from '@/components/shared/error-state'
 import { useCalendar } from '@/hooks/use-calendar'
-import { useHistoryPanel } from '@/hooks/use-history-panel'
+import { useHistoryCard } from '@/hooks/use-history-card'
 
 export function HistoryPage() {
   const { data, error, isLoading, reload } = useCalendar()
-  const view = useHistoryPanel({ data, onSubmitted: reload })
+  const view = useHistoryCard({ data, onSubmitted: reload })
 
   if (isLoading) {
     return <HistorySkeleton />
@@ -16,5 +16,5 @@ export function HistoryPage() {
     return <ErrorState message={error ?? 'Gagal Memuat Riwayat'} />
   }
 
-  return <HistoryPanel {...view} />
+  return <HistoryCard {...view} />
 }

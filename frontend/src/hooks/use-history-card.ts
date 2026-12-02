@@ -1,4 +1,4 @@
-import type { AttendanceCounts } from '@/lib/history'
+﻿import type { AttendanceCounts } from '@/lib/history'
 import type { CalendarDay, CalendarPeriod, CalendarResponse } from '@/types/history'
 
 import { useHistoryView } from '@/hooks/use-history-view'
@@ -11,7 +11,7 @@ import {
   rowsInPeriod,
 } from '@/lib/history'
 
-export interface HistoryPanelState {
+export interface HistoryCardState {
   periods: HistoryPeriodView[]
   select: (day: CalendarDay) => void
   selected: CalendarDay | null
@@ -28,7 +28,7 @@ export interface HistoryPeriodView {
   rows: CalendarDay[]
 }
 
-interface UseHistoryPanelOptions {
+interface useHistoryCardOptions {
   data: CalendarResponse | null
   onSubmitted: () => void
 }
@@ -39,7 +39,7 @@ interface UseHistoryPanelOptions {
  * The resolved values and callbacks are returned so the screen only renders
  * them; the URL, selection rules, and submission refresh stay here.
  */
-export function useHistoryPanel({ data, onSubmitted }: UseHistoryPanelOptions): HistoryPanelState {
+export function useHistoryCard({ data, onSubmitted }: useHistoryCardOptions): HistoryCardState {
   const today = todayIso()
   const { day, period, selectDay, selectPeriod } = useHistoryView()
 
