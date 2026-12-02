@@ -19,8 +19,9 @@ def log(msg: str) -> None:
     Args:
         msg: Message text.
     """
-    print(msg)
-    sys.stdout.flush()
+    if sys.stdout is not None:
+        print(msg)
+        sys.stdout.flush()
     try:
         with open(LOG_FILE, "a", encoding="utf-8") as handle:
             handle.write(f"{now_wib().strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")

@@ -25,6 +25,32 @@ ENGINE_TIMEOUT = 90
 WORKER_POOL_SIZE = max(2, min(4, os.cpu_count() or 2))
 
 
+def _is_frozen() -> bool:
+    """Report whether the server runs inside a frozen executable bundle.
+
+    The server must not import the engine package, so frozen detection is done
+    from ``sys`` directly instead of through ``app.paths``.
+
+    Returns:
+        ``True`` when a bundler such as PyInstaller marked the process frozen.
+    """
+    return bool(getattr(sys, "frozen", False))
+
+
+def _worker_command() -> list[str]:
+    """Return the command line that starts one engine worker.
+
+    A frozen build re-enters the installed executable with the ``worker``
+    action, while development runs the interpreter against ``main.py``.
+
+    Returns:
+        The worker command and its arguments.
+    """
+    if _is_frozen():
+        return [sys.executable, "worker"]
+    return [sys.executable, "-X", "utf8", str(MAIN_SCRIPT), "worker"]
+
+
 class EngineError(RuntimeError):
     """Raised when the engine exits unexpectedly or rejects a request."""
 
@@ -43,7 +69,7 @@ class _Worker:
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
         self._process = subprocess.Popen(
-            [sys.executable, "-X", "utf8", str(MAIN_SCRIPT), "worker"],
+            _worker_command(),
             cwd=str(BACKEND_DIR),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,

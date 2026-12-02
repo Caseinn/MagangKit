@@ -27,3 +27,22 @@ def test_worker_forces_utf8_io(monkeypatch):
     assert captured["args"][:3] == [engine.sys.executable, "-X", "utf8"]
     assert captured["kwargs"]["encoding"] == "utf-8"
     assert captured["kwargs"]["env"]["PYTHONIOENCODING"] == "utf-8"
+
+
+def test_worker_command_runs_script_in_development(monkeypatch):
+    monkeypatch.setattr(engine, "_is_frozen", lambda: False)
+
+    assert engine._worker_command() == [
+        engine.sys.executable,
+        "-X",
+        "utf8",
+        str(engine.MAIN_SCRIPT),
+        "worker",
+    ]
+
+
+def test_worker_command_reenters_executable_when_frozen(monkeypatch):
+    monkeypatch.setattr(engine, "_is_frozen", lambda: True)
+    monkeypatch.setattr(engine.sys, "executable", "C:/App/AutoAbsen.exe")
+
+    assert engine._worker_command() == ["C:/App/AutoAbsen.exe", "worker"]
