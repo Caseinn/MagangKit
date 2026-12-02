@@ -44,6 +44,9 @@ STATE_LABEL = {
     "PAYMENT_DUE": "Siap dibayar",
 }
 
+NO_PERIOD_MESSAGE = "[FAIL] Periode magang tidak ditemukan pada profil."
+ALREADY_ABSEN_MESSAGE = "[OK] Sudah absen hari ini."
+
 
 def _day_index(name: str) -> int | None:
     """Return the weekday index for a day name, accepting Indonesian or English.
@@ -195,7 +198,7 @@ def _print_json(payload) -> None:
     log(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
 
 
-def _manual_texts_missing(texts: dict[str, str]) -> list[str]:
+def manual_texts_missing(texts: dict[str, str]) -> list[str]:
     """Return the daily log fields a manual submission still needs.
 
     The portal marks activity and lesson as required while obstacles stays
@@ -215,7 +218,7 @@ def _manual_texts_missing(texts: dict[str, str]) -> list[str]:
 def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> int:
     """Send attendance for today.
 
-    When ``texts`` is provided the Panel is submitting text the participant
+    When ``texts`` is provided the app is submitting text the participant
     typed in the manual form, so the saved settings are not consulted. The
     portal stamps the submission with server time, which is why a manual
     submission can only ever record today.
@@ -233,7 +236,7 @@ def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> in
             return 1
         payload_texts = _texts()
     else:
-        missing = _manual_texts_missing(texts)
+        missing = manual_texts_missing(texts)
         if missing:
             log(f"[FAIL] Kolom berikut wajib diisi: {', '.join(missing)}")
             return 1
@@ -248,7 +251,7 @@ def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> in
         log(f"[SKIP] {reason}. Absen dilewati.")
         return 0
     if svc.get_log(today_str()):
-        log_notify("[OK] Sudah absen hari ini.")
+        log_notify(ALREADY_ABSEN_MESSAGE)
         return 0
     try:
         with_retry(
@@ -257,7 +260,7 @@ def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> in
         )
     except Exception as exc:
         if getattr(exc, "status_code", None) == 409:
-            log_notify("[OK] Sudah absen hari ini.")
+            log_notify(ALREADY_ABSEN_MESSAGE)
             return 0
         log_notify(f"[FAIL] {exc}")
         return 1
@@ -493,12 +496,11 @@ def _dashboard_summary(rows: list[dict], period: dict) -> dict:
     }
 
 
-@network_guard
 def readiness_issues() -> list[dict]:
     """Return the setup problems that would block an automatic run.
 
     Only checks the engine can answer are included. The scheduler state belongs
-    to the Panel, which reads it from the operating system directly.
+    to the app, which reads it from the operating system directly.
 
     Returns:
         Issues with ``key`` and ``message``, empty when setup is complete.
@@ -549,7 +551,7 @@ def cmd_dashboard(svc: AttendanceService, as_json: bool = False) -> int:
     account = svc.me()
     period = current_period(account)
     if period is None:
-        log("[FAIL] Periode magang tidak ditemukan pada profil.")
+        log(NO_PERIOD_MESSAGE)
         return 1
 
     rows = _joined_rows(svc, account, period["start_date"], today_str())
@@ -639,7 +641,7 @@ def cmd_calendar(svc: AttendanceService, period: str = "", as_json: bool = False
     account = svc.me()
     periods = internship_periods(account)
     if not periods:
-        log("[FAIL] Periode magang tidak ditemukan pada profil.")
+        log(NO_PERIOD_MESSAGE)
         return 1
 
     active = next(
@@ -827,7 +829,7 @@ def cmd_reports(svc: AttendanceService, as_json: bool = False) -> int:
 def cmd_stipend(svc: AttendanceService, period: str = "", as_json: bool = False) -> int:
     """Show allowance claims and the readiness of the next claim.
 
-    The portal calls this uang saku; the Panel calls it stipend.
+    The portal calls this uang saku; the app calls it stipend.
 
     Args:
         svc: Authenticated attendance service.
@@ -958,7 +960,7 @@ def cmd_doctor() -> int:
     else:
         log("[SKIP] Notifikasi Telegram belum dikonfigurasi.")
 
-    log("[SKIP] Pemeriksaan scheduler dilakukan oleh Panel.")
+    log("[SKIP] Pemeriksaan scheduler dilakukan oleh app.")
 
     if failed:
         log(f"[FAIL] Doctor: {failed} pemeriksaan gagal.")
