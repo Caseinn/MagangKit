@@ -27,9 +27,14 @@ import { ReminderPage } from '@/pages/reminder-page'
 import { SettingsPage } from '@/pages/settings-page'
 import { StipendPage } from '@/pages/stipend-page'
 
+interface LoginLocationState {
+  from?: string
+}
+
 export function App() {
   const { authenticated, isLoading, markAuthenticated } = useSession()
   const [showPreloader, setShowPreloader] = useState(false)
+  const location = useLocation()
 
   if (isLoading) {
     return (
@@ -44,6 +49,8 @@ export function App() {
     markAuthenticated(result.username)
   }
 
+  const loginTarget = (location.state as LoginLocationState | null)?.from ?? '/'
+
   return (
     <>
       {showPreloader ? <PreloaderGate onDone={() => setShowPreloader(false)} /> : null}
@@ -52,14 +59,14 @@ export function App() {
         <Route
           element={
             authenticated ? (
-              <Navigate replace to="/" />
+              <Navigate replace to={loginTarget} />
             ) : (
               <LoginPage onAuthenticated={handleAuthenticated} />
             )
           }
           path="/login"
         />
-        <Route element={authenticated ? <AppShell /> : <Navigate replace to="/login" />}>
+        <Route element={authenticated ? <AppShell /> : <RequireAuth />}>
           <Route element={<DashboardPage />} path="/" />
           <Route element={<AbsenPage />} path="/absen-otomatis" />
           <Route element={<ReminderPage />} path="/pengingat-otomatis" />
@@ -102,4 +109,15 @@ function AppShell() {
 function PreloaderGate({ onDone }: { onDone: () => void }) {
   const { isExiting, progress } = usePreloader(onDone)
   return <Preloader isExiting={isExiting} progress={progress} />
+}
+
+function RequireAuth() {
+  const location = useLocation()
+  return (
+    <Navigate
+      replace
+      state={{ from: `${location.pathname}${location.search}` } satisfies LoginLocationState}
+      to="/login"
+    />
+  )
 }
