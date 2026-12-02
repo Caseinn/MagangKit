@@ -1,11 +1,11 @@
-"""Console and file logging for a Run."""
+"""Console and file logging."""
 
 import sys
-from pathlib import Path
 
+from app.config import PROJECT_DIR
 from app.utils.time import now_wib
 
-LOG_FILE = Path(__file__).parent.parent.parent / "absen.log"
+LOG_FILE = PROJECT_DIR / "absen.log"
 
 
 def log(msg: str) -> None:

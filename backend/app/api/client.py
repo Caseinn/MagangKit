@@ -2,6 +2,8 @@
 
 import requests
 
+from app.config import settings
+
 TIMEOUT = 30
 
 
@@ -29,8 +31,6 @@ class ApiClient:
             token: Bearer access token.
             base_url: API base URL; defaults to the configured Monev endpoint.
         """
-        from app.config import settings
-
         self.base_url = base_url or settings.api_base
         self.session = requests.Session()
         self.session.headers.update(

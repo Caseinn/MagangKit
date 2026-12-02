@@ -9,7 +9,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+ENV_FILE = PROJECT_DIR / ".env"
 
 
 class Settings(BaseSettings):
