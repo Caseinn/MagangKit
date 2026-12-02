@@ -2,7 +2,7 @@
 
 import { SchedulerState } from '@/schemas/dashboard'
 
-export const ReminderChannelId = z.enum(['telegram', 'windows'])
+export const ReminderChannelId = z.enum(['telegram', 'ntfy', 'windows'])
 
 export const ReminderChannel = z.object({
   configured: z.boolean(),

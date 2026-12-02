@@ -1,5 +1,6 @@
 import type { TelegramConfig, TelegramErrors, TelegramInput } from '@/types/settings'
 
+import { fieldErrors } from '@/lib/validation'
 import { TelegramInput as TelegramInputSchema } from '@/schemas/settings'
 
 /**
@@ -9,19 +10,10 @@ import { TelegramInput as TelegramInputSchema } from '@/schemas/settings'
  * types a new one, so a blank token is allowed once a token already exists.
  */
 export function validateTelegram(input: TelegramInput, current: TelegramConfig): TelegramErrors {
-  const errors: TelegramErrors = {}
   const result = TelegramInputSchema.safeParse(input)
-  if (!result.success) {
-    for (const issue of result.error.issues) {
-      const field = issue.path[0]
-      if (field === 'chat_id' && !errors.chat_id) {
-        errors.chat_id = issue.message
-      }
-      if (field === 'token' && !errors.token) {
-        errors.token = issue.message
-      }
-    }
-  }
+  const errors: TelegramErrors = result.success
+    ? {}
+    : fieldErrors(result.error, ['chat_id', 'token'])
 
   if (!input.token.trim() && !current.configured && !errors.token) {
     errors.token = 'Token bot Telegram wajib diisi'

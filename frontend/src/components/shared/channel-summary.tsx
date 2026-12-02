@@ -1,4 +1,4 @@
-import { TelegramLogoIcon, WindowsLogoIcon } from '@phosphor-icons/react'
+import { ChatCircleTextIcon, TelegramLogoIcon, WindowsLogoIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 
 import type { ReminderChannel } from '@/types/reminder'
@@ -13,6 +13,7 @@ interface ChannelSummaryProps {
 }
 
 const channelIcons = {
+  ntfy: ChatCircleTextIcon,
   telegram: TelegramLogoIcon,
   windows: WindowsLogoIcon,
 }
@@ -70,7 +71,7 @@ export function ChannelSummarySkeleton() {
       </CardHeader>
 
       <div className="flex flex-col divide-y border-t">
-        {Array.from({ length: 2 }).map((_, index) => (
+        {Array.from({ length: 3 }).map((_, index) => (
           <div className="flex items-center gap-3 px-4 py-2.5" key={index}>
             <Skeleton className="size-8 shrink-0 rounded-lg" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">

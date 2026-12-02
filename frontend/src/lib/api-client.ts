@@ -11,7 +11,7 @@ import type { MonthlyReport } from '@/types/evaluation'
 import type { CalendarResponse } from '@/types/history'
 import type { MagangHubProfile } from '@/types/profile'
 import type { ReminderChannelId, ReminderResponse, TestReminderResult } from '@/types/reminder'
-import type { TelegramConfig, TelegramInput } from '@/types/settings'
+import type { NtfyConfig, NtfyInput, TelegramConfig, TelegramInput } from '@/types/settings'
 import type { StipendResponse } from '@/types/stipend'
 
 import { request } from '@/lib/http'
@@ -31,12 +31,20 @@ import { MonthlyReport as MonthlyReportSchema } from '@/schemas/evaluation'
 import { CalendarResponse as CalendarResponseSchema } from '@/schemas/history'
 import { MagangHubProfile as MagangHubProfileSchema } from '@/schemas/profile'
 import { ReminderResponse as ReminderResponseSchema } from '@/schemas/reminder'
-import { TelegramConfig as TelegramConfigSchema } from '@/schemas/settings'
+import {
+  NtfyConfig as NtfyConfigSchema,
+  TelegramConfig as TelegramConfigSchema,
+} from '@/schemas/settings'
 import { StipendResponse as StipendResponseSchema } from '@/schemas/stipend'
 
 /** Removes the stored Siapkerja credential and ends the session. */
 export async function clearCredentials(): Promise<CredentialStatus> {
   return parse(CredentialStatusSchema, await request('/credential', { method: 'DELETE' }))
+}
+
+/** Removes the stored ntfy topic. */
+export async function clearNtfyConfig(): Promise<NtfyConfig> {
+  return parse(NtfyConfigSchema, await request('/ntfy', { method: 'DELETE' }))
 }
 
 /** Removes the stored Telegram bot token and chat id. */
@@ -73,6 +81,11 @@ export async function fetchDashboard(): Promise<DashboardResponse> {
 /** Returns the monthly mentor evaluations, newest first. */
 export async function fetchEvaluation(): Promise<MonthlyReport[]> {
   return parse(MonthlyReportSchema.array(), await request('/reports'))
+}
+
+/** Returns the ntfy settings. */
+export async function fetchNtfyConfig(): Promise<NtfyConfig> {
+  return parse(NtfyConfigSchema, await request('/ntfy'))
 }
 
 /** Returns the authenticated participant's MagangHub profile. */
@@ -113,6 +126,17 @@ export async function logout(): Promise<SessionStatus> {
 /** Runs today's automatic attendance and returns what the engine reported. */
 export async function runAbsenNow(): Promise<AbsenRunResult> {
   return parse(AbsenRunResultSchema, await request('/absen/run', { method: 'POST' }))
+}
+
+/** Saves the ntfy server and topic. */
+export async function saveNtfyConfig(input: NtfyInput): Promise<NtfyConfig> {
+  return parse(
+    NtfyConfigSchema,
+    await request('/ntfy', {
+      body: { server: input.server, topic: input.topic },
+      method: 'PUT',
+    }),
+  )
 }
 
 /** Saves the Telegram bot token and chat id. */
