@@ -13,19 +13,21 @@ interface SubmitManualAbsenState {
 
 /** Sends a manual attendance and reports the outcome as a toast. */
 export function useSubmitManualAbsen(): SubmitManualAbsenState {
-  const { isPending, run } = useAsyncAction(
-    async (texts: ManualAbsenTexts) => {
-      await submitManualAbsen(texts)
-      return true
+  const { isPending, run } = useAsyncAction(submitManualAbsen, {
+    onError: (error) => toast.error(errorMessage(error, 'Absen Gagal Dikirim')),
+    onSuccess: (result) => {
+      if (result.sent) {
+        toast.success('Absen Berhasil Dikirim')
+      } else if (result.skipped) {
+        toast.info(result.message)
+      } else {
+        toast.error(result.message)
+      }
     },
-    {
-      onError: (error) => toast.error(errorMessage(error, 'Absen Gagal Dikirim')),
-      onSuccess: () => toast.success('Absen Berhasil Dikirim'),
-    },
-  )
+  })
 
   return {
     isSubmitting: isPending,
-    submit: async (texts) => (await run(texts)) === true,
+    submit: async (texts) => (await run(texts))?.sent === true,
   }
 }

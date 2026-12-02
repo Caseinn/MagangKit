@@ -8,7 +8,7 @@ import { ChannelSummary, ChannelSummarySkeleton } from '@/components/shared/chan
 import { ErrorState } from '@/components/shared/error-state'
 import { useAbsenAutomation } from '@/hooks/use-absen-automation'
 import { useReminder } from '@/hooks/use-reminder'
-import { useRunAbsenNow } from '@/hooks/use-run-absen-now'
+import { useRunAbsen } from '@/hooks/use-run-absen'
 import { useSchedulerToggle } from '@/hooks/use-scheduler-toggle'
 import { useUpdateClockInTime } from '@/hooks/use-update-clock-in-time'
 import { useUpdateDailyLog } from '@/hooks/use-update-daily-log'
@@ -23,7 +23,7 @@ export function AbsenPage() {
     patch((current) => ({ ...current, scheduler_state: state }))
     reload()
   })
-  const { isRunning, run } = useRunAbsenNow()
+  const { isRunning, run } = useRunAbsen()
   const navigate = useNavigate()
 
   if (isLoading) {

@@ -15,7 +15,10 @@ import type { TelegramConfig, TelegramInput } from '@/types/settings'
 import type { StipendResponse } from '@/types/stipend'
 
 import { request } from '@/lib/http'
-import { AbsenAutomationResponse as AbsenAutomationResponseSchema } from '@/schemas/attendance-automation'
+import {
+  AbsenAutomationResponse as AbsenAutomationResponseSchema,
+  AbsenRunResult as AbsenRunResultSchema,
+} from '@/schemas/attendance-automation'
 import { CredentialStatus as CredentialStatusSchema } from '@/schemas/auth'
 import {
   LoginResult as LoginResultSchema,
@@ -107,17 +110,9 @@ export async function logout(): Promise<SessionStatus> {
   return parse(SessionStatusSchema, await request('/session', { method: 'DELETE' }))
 }
 
-/** Sends today's attendance using the saved automatic defaults. */
-export async function runAbsen(): Promise<void> {
-  const result = (await request('/absen/run', { method: 'POST' })) as AbsenRunResult
-  if (!result.sent) {
-    throw new Error(result.message)
-  }
-}
-
-/** Runs the automatic attendance now and returns what the engine reported. */
+/** Runs today's automatic attendance and returns what the engine reported. */
 export async function runAbsenNow(): Promise<AbsenRunResult> {
-  return (await request('/absen/run', { method: 'POST' })) as AbsenRunResult
+  return parse(AbsenRunResultSchema, await request('/absen/run', { method: 'POST' }))
 }
 
 /** Saves the Telegram bot token and chat id. */
@@ -164,14 +159,11 @@ export async function setSchedulerEnabled(enabled: boolean): Promise<SchedulerSt
 }
 
 /** Sends today's attendance using text typed in the manual form. */
-export async function submitManualAbsen(texts: ManualAbsenTexts): Promise<void> {
-  const result = (await request('/absen/manual', {
-    body: texts,
-    method: 'POST',
-  })) as AbsenRunResult
-  if (!result.sent) {
-    throw new Error(result.message)
-  }
+export async function submitManualAbsen(texts: ManualAbsenTexts): Promise<AbsenRunResult> {
+  return parse(
+    AbsenRunResultSchema,
+    await request('/absen/manual', { body: texts, method: 'POST' }),
+  )
 }
 
 /** Replaces the automatic attendance clock-in time and returns the refreshed setup. */

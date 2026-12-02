@@ -53,4 +53,5 @@ export const AbsenRunResult = z.object({
   date: z.string(),
   message: z.string(),
   sent: z.boolean(),
+  skipped: z.boolean(),
 })
