@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from app.api.client import ApiClient
 from app.auth.sso import get_access_token
+from app.utils.time import today_str
 
 DEFAULT_LIMIT = 500
 
@@ -109,7 +110,7 @@ class Account:
         self.province_code: str = data.get("internship_location_province_code") or ""
         self.province_name: str = data.get("internship_location_province_name") or ""
         self.regency_name: str = data.get("internship_location_regency_name") or ""
-        self.active: bool = bool(data.get("participant_status", {}).get("active_internship"))
+        self.active: bool = bool((data.get("participant_status") or {}).get("active_internship"))
 
     @property
     def location_label(self) -> str:
@@ -314,7 +315,7 @@ def current_period(account: Account, day: str = "") -> dict | None:
     if not periods:
         return None
 
-    target = day or Date.today().isoformat()
+    target = day or today_str()
     for period in periods:
         if period["start_date"] <= target <= period["end_date"]:
             return period
