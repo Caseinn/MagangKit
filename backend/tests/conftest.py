@@ -36,6 +36,22 @@ def no_keyring(monkeypatch):
     monkeypatch.setattr(commands, "get_password", lambda: commands.settings.siapkerja_password)
 
 
+@pytest.fixture(autouse=True)
+def fake_keyring(monkeypatch):
+    """Back the Telegram token helpers with a dict instead of the OS keyring."""
+    secrets: dict[str, str] = {}
+
+    def _store(value):
+        if value:
+            secrets["token"] = value
+        return True
+
+    monkeypatch.setattr(state, "get_telegram_token", lambda: secrets.get("token", ""))
+    monkeypatch.setattr(state, "store_telegram_token", _store)
+    monkeypatch.setattr(state, "clear_telegram_token", lambda: secrets.pop("token", None))
+    return secrets
+
+
 @pytest.fixture
 def account():
     """Return a realistic account built from the `/users/me` shape."""

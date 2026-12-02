@@ -1,15 +1,23 @@
 """Persisted state the app edits at runtime.
 
 Values the app lets the user change (clock-in time, reminder times, the daily
-log defaults, and the Telegram bot settings) are stored in a small JSON file.
-The file is seeded from the environment on first read, so an existing `.env`
-keeps working, and the user's edits survive a restart without rewriting `.env`.
-The Siapkerja credential is never stored here; it lives in the OS keyring.
+log defaults, and the Telegram chat id) are stored in a small JSON file. The
+file is seeded from the environment on first read, so an existing `.env` keeps
+working, and the user's edits survive a restart without rewriting `.env`.
+
+Neither secret is stored in this file: the Siapkerja credential and the Telegram
+bot token live in the OS keyring.
 """
 
 import json
 
+from app.auth.credentials import (
+    clear_telegram_token,
+    get_telegram_token,
+    store_telegram_token,
+)
 from app.config import PROJECT_DIR, settings
+from app.utils.permissions import restrict_to_current_user
 
 STATE_FILE = PROJECT_DIR / "app-state.json"
 
@@ -19,7 +27,8 @@ def _defaults() -> dict:
 
     Returns:
         App state with clock-in time, reminder times, daily log defaults, and
-        Telegram settings taken from ``settings``.
+        the Telegram chat id taken from ``settings``. The bot token is not part
+        of this state; it is read from the OS keyring.
     """
     return {
         "clock_in_time": settings.clock_in_time,
@@ -30,13 +39,45 @@ def _defaults() -> dict:
             "obstacles": settings.obstacles,
         },
         "telegram": {
-            "bot_token": settings.telegram_bot_token,
             "chat_id": settings.telegram_chat_id,
         },
         "channels": {"telegram": True, "windows": True},
         "last_run": {"at": None, "status": "never"},
         "last_reminder_run": {"at": None, "status": "never"},
     }
+
+
+def _migrate_legacy_token(stored: dict) -> None:
+    """Move a token an older state file carried into the OS keyring.
+
+    Older builds stored the bot token beside the chat id. When the keyring holds
+    no token yet, the legacy value is written to the keyring once so an upgrade
+    keeps the configured bot working, then the plaintext copy is removed.
+
+    Args:
+        stored: Raw state loaded from disk, before scrubbing.
+    """
+    telegram = stored.get("telegram")
+    if not isinstance(telegram, dict):
+        return
+    legacy = str(telegram.get("bot_token") or "")
+    if legacy and not get_telegram_token():
+        store_telegram_token(legacy)
+
+
+def _scrub_secret(stored: dict) -> dict:
+    """Remove any token an older state file still carries.
+
+    Args:
+        stored: State loaded from disk.
+
+    Returns:
+        The same state with any ``telegram.bot_token`` removed.
+    """
+    telegram = stored.get("telegram")
+    if isinstance(telegram, dict) and "bot_token" in telegram:
+        telegram.pop("bot_token", None)
+    return stored
 
 
 def _read() -> dict:
@@ -52,23 +93,27 @@ def _read() -> dict:
     except (OSError, json.JSONDecodeError):
         return state
     if isinstance(stored, dict):
-        state.update(stored)
+        _migrate_legacy_token(stored)
+        state.update(_scrub_secret(stored))
     return state
 
 
 def _write(state: dict) -> None:
-    """Persist the state to disk.
+    """Persist the state to disk with user-only permissions.
 
     Args:
-        state: Complete state to write.
+        state: Complete state to write. Any stray ``bot_token`` is dropped so a
+        secret can never be written to the plaintext file.
 
     Raises:
         OSError: When the file cannot be written.
     """
+    _scrub_secret(state)
     STATE_FILE.write_text(
         json.dumps(state, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    restrict_to_current_user(STATE_FILE)
 
 
 def apply_overrides() -> None:
@@ -77,7 +122,8 @@ def apply_overrides() -> None:
     The engine reads ``clock_in_time``, the reminder times, the daily log, and
     the Telegram settings from ``settings``. The app edits those through this
     module, so applying the persisted state onto ``settings`` keeps every engine
-    action in sync with what the user last saved.
+    action in sync with what the user last saved. The bot token comes from the
+    OS keyring, and an empty keyring falls back to the `.env` seed.
     """
     state = _read()
     settings.clock_in_time = state["clock_in_time"]
@@ -85,8 +131,8 @@ def apply_overrides() -> None:
     settings.activity_log = state["daily_log"]["activity_log"]
     settings.lesson_learned = state["daily_log"]["lesson_learned"]
     settings.obstacles = state["daily_log"]["obstacles"]
-    settings.telegram_bot_token = state["telegram"]["bot_token"]
     settings.telegram_chat_id = state["telegram"]["chat_id"]
+    settings.telegram_bot_token = get_telegram_token()
 
 
 def get_clock_in_time() -> str:
@@ -121,9 +167,12 @@ def get_telegram() -> dict:
     """Return the saved Telegram bot settings.
 
     Returns:
-        Telegram settings with ``bot_token`` and ``chat_id``.
+        Telegram settings with ``bot_token`` (from the OS keyring) and
+        ``chat_id``.
     """
-    return dict(_read()["telegram"])
+    telegram = dict(_read()["telegram"])
+    telegram["bot_token"] = get_telegram_token()
+    return telegram
 
 
 def get_channels() -> dict[str, bool]:
@@ -211,16 +260,33 @@ def set_daily_log(texts: dict) -> None:
 def set_telegram(bot_token: str, chat_id: str) -> None:
     """Persist new Telegram bot settings.
 
+    The chat id goes to the plaintext state file; the bot token goes to the OS
+    keyring. An empty token leaves the stored token unchanged so a chat-id-only
+    save never erases it.
+
     Args:
-        bot_token: Telegram bot token.
+        bot_token: Telegram bot token. Empty keeps the stored token.
         chat_id: Telegram chat id.
 
     Raises:
         OSError: When the state cannot be written.
     """
     state = _read()
-    state["telegram"] = {"bot_token": bot_token, "chat_id": chat_id}
+    state["telegram"] = {"chat_id": chat_id}
     _write(state)
+    store_telegram_token(bot_token)
+
+
+def clear_telegram() -> None:
+    """Remove the Telegram chat id and the bot token.
+
+    The chat id lives in the state file and the token in the OS keyring, so both
+    are cleared together.
+    """
+    state = _read()
+    state["telegram"] = {"chat_id": ""}
+    _write(state)
+    clear_telegram_token()
 
 
 def _get_run(key: str) -> dict:

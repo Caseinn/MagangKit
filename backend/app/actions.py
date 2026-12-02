@@ -312,7 +312,7 @@ def clear_telegram() -> dict:
     Returns:
         The cleared settings.
     """
-    state.set_telegram("", "")
+    state.clear_telegram()
     return telegram_payload()
 
 
