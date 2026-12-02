@@ -19,7 +19,7 @@ const BLOCKING_KEYS: ReadinessIssueKey[] = ['credentials', 'daily_log', 'reminde
 const toneLabels: Record<AutomationTone, string> = {
   active: 'Aktif',
   attention: 'Perlu Perhatian',
-  blocked: 'Perlu Perbaikan',
+  blocked: 'Perlu Diperbaiki',
 }
 
 const schedulerMessages: Record<SchedulerState, string> = {

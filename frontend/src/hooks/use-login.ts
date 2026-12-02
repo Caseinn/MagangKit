@@ -46,7 +46,7 @@ export function useLogin(onSuccess: (result: LoginResult) => void): LoginState {
     setIsSubmitting(true)
     try {
       const result = await login({ password, username })
-      toast.success('Berhasil masuk')
+      toast.success('Berhasil Masuk')
       onSuccess(result)
     } catch (error) {
       setMessage(errorMessage(error, 'Login Siapkerja gagal'))

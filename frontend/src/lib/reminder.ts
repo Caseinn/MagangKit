@@ -29,7 +29,7 @@ export function deriveReminderStatus(reminder: ReminderResponse): ReminderStatus
     issues.push({ key: 'times', message: `Jam pengingat tidak valid: ${invalid.join(', ')}` })
   }
 
-  if (!reminder.channels.some((channel) => channel.configured)) {
+  if (!reminder.channels.some((channel) => channel.configured && channel.enabled)) {
     issues.push({ key: 'channel', message: 'Belum ada saluran notifikasi yang aktif' })
   }
 

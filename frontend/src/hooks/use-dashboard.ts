@@ -1,4 +1,4 @@
-import type { AutomationHealth, DashboardResponse, SchedulerState } from '@/types/dashboard'
+import type { AutomationHealth, DashboardResponse } from '@/types/dashboard'
 
 import { useAsyncData } from '@/hooks/use-async-data'
 import { fetchDashboard } from '@/lib/api-client'
@@ -8,7 +8,6 @@ interface DashboardState {
   data: DashboardResponse | null
   error: null | string
   isLoading: boolean
-  schedulerState: SchedulerState
   summaryTitle: string
 }
 
@@ -27,7 +26,6 @@ export function useDashboard(): DashboardState {
     data,
     error,
     isLoading,
-    schedulerState: data?.scheduler_state ?? 'missing',
     summaryTitle: data ? `Ringkasan Bulan ${data.summary.month_number}` : 'Ringkasan Bulan Ini',
   }
 }

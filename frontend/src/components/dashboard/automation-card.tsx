@@ -24,13 +24,13 @@ const toneLooks: Record<AutomationTone, AutomationAlertLook> = {
   },
   attention: {
     cardClassName: 'border-amber-200 bg-amber-50/60',
-    heading: 'Absen Otomatis Perlu Dicek',
+    heading: 'Absen Otomatis Perlu Perhatian',
     icon: WarningIcon,
     tileClassName: 'bg-amber-100 text-amber-600',
   },
   blocked: {
     cardClassName: 'border-red-200 bg-red-50/60',
-    heading: 'Absen Otomatis Bisa Gagal',
+    heading: 'Absen Otomatis Perlu Diperbaiki',
     icon: ShieldWarningIcon,
     tileClassName: 'bg-red-100 text-red-600',
   },

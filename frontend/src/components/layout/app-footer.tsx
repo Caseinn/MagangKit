@@ -12,7 +12,7 @@ interface SocialLink {
 }
 
 const socialLinks: SocialLink[] = [
-  { href: 'https://github.com/Casein', icon: GithubLogoIcon, label: 'GitHub Casein' },
+  { href: 'https://github.com/Caseinn', icon: GithubLogoIcon, label: 'GitHub Caseinn' },
   {
     href: 'https://instagram.com/ditorifkii',
     icon: InstagramLogoIcon,

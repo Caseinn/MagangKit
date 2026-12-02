@@ -92,7 +92,7 @@ export function useHistoryCard({ data, onSubmitted }: useHistoryCardOptions): Hi
     startDate,
     submitted: () => {
       onSubmitted()
-      selectDay(null, { replace: true })
+      selectDay(selected ? selected.date : null, { replace: true })
     },
     today,
   }

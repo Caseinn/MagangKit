@@ -10,8 +10,8 @@ export const TelegramInput = z.object({
   chat_id: z
     .string()
     .trim()
-    .min(1, 'Chat id Telegram wajib diisi')
-    .regex(/^-?\d+$/, 'Chat id hanya berisi angka, boleh diawali tanda minus'),
+    .min(1, 'Chat ID Telegram wajib diisi')
+    .regex(/^-?\d+$/, 'Chat ID hanya berisi angka, boleh diawali tanda minus'),
   token: z
     .string()
     .trim()

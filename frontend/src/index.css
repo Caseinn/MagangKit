@@ -46,6 +46,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
   --background: oklch(0.9555 0.0125 271.28);
   --foreground: oklch(0.21 0.03 264.67);
@@ -81,6 +82,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.26 0.03 262.71);
   --foreground: oklch(0.93 0.01 264.6);
   --card: oklch(0.2938 0.0398 256.22);
@@ -248,6 +250,31 @@ html.theme-switching *::after {
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill,
+  input:autofill,
+  textarea:autofill,
+  select:autofill {
+    border-color: var(--input);
+    -webkit-text-fill-color: var(--foreground) !important;
+    caret-color: var(--foreground);
+    box-shadow: 0 0 0 1000px var(--input-autofill, var(--card)) inset !important;
+  }
+
+  input:-webkit-autofill:focus-visible,
+  textarea:-webkit-autofill:focus-visible,
+  select:-webkit-autofill:focus-visible,
+  input:autofill:focus-visible,
+  textarea:autofill:focus-visible,
+  select:autofill:focus-visible {
+    border-color: var(--ring) !important;
+    box-shadow:
+      0 0 0 1000px var(--input-autofill, var(--card)) inset,
+      0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent) !important;
   }
 }
 

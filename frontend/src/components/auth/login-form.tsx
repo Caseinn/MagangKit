@@ -36,6 +36,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
           autoCapitalize="none"
           autoComplete="username"
           autoFocus
+          className="[--input-autofill:var(--background)]"
           id="username"
           onChange={(event) => updateUsername(event.target.value)}
           spellCheck={false}
@@ -50,7 +51,7 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
           <Input
             aria-invalid={Boolean(errors.password)}
             autoComplete="current-password"
-            className="pr-10"
+            className="pr-10 [--input-autofill:var(--background)]"
             id="password"
             onChange={(event) => updatePassword(event.target.value)}
             type={isVisible ? 'text' : 'password'}
