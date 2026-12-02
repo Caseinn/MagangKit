@@ -18,6 +18,12 @@ interface CacheEntry<T> {
 const store = new Map<unknown, CacheEntry<unknown>>()
 const pending = new Map<unknown, Promise<unknown>>()
 
+/** Drops every cached value and in-flight request. */
+export function clearCache(): void {
+  store.clear()
+  pending.clear()
+}
+
 /** Removes an in-flight request for a loader once it settles. */
 export function clearPending(key: unknown): void {
   pending.delete(key)

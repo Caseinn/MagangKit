@@ -1,4 +1,5 @@
 import { markAllStale } from '@/lib/query-cache'
+import { endSession } from '@/lib/session-events'
 
 /** Base path the App API is served under. */
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
@@ -58,6 +59,9 @@ async function send(path: string, options: RequestOptions): Promise<unknown> {
     method: options.method ?? 'GET',
   })
   if (!response.ok) {
+    if (response.status === 401 && path !== '/login') {
+      endSession()
+    }
     throw new Error(await errorFrom(response))
   }
   if (response.status === 204) {

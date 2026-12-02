@@ -3,6 +3,7 @@
 import type { SessionStatus } from '@/types/auth'
 
 import { fetchSession } from '@/lib/api-client'
+import { subscribeSessionEnded } from '@/lib/session-events'
 
 interface SessionState {
   authenticated: boolean
@@ -19,7 +20,7 @@ const ANONYMOUS: SessionStatus = { authenticated: false, username: '' }
  * The server is the source of truth: the status starts unknown and stays
  * anonymous only after `GET /api/session` answers, so a browser refresh never
  * drops a still-active session. A backend restart clears the in-memory session
- * by design.
+ * by design, and any request rejected with 401 ends the session immediately.
  */
 export function useSession(): SessionState {
   const [status, setStatus] = useState<SessionStatus>(ANONYMOUS)
@@ -49,6 +50,12 @@ export function useSession(): SessionState {
     return () => {
       active = false
     }
+  }, [])
+
+  useEffect(() => {
+    return subscribeSessionEnded(() => {
+      setStatus(ANONYMOUS)
+    })
   }, [])
 
   return {
