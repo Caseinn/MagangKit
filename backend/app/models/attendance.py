@@ -124,9 +124,18 @@ class Account:
 class AttendanceService:
     """Service for attendance and account operations."""
 
-    def __init__(self):
-        """Initialize with no API client; the client is created on first use."""
+    def __init__(self, username: str = "", password: str = ""):
+        """Initialize with no API client; the client is created on first use.
+
+        Args:
+            username: Explicit username for authentication. Empty uses the
+                stored credential.
+            password: Explicit password for authentication. Empty uses the
+                stored credential.
+        """
         self._client: ApiClient | None = None
+        self._username = username
+        self._password = password
 
     def login(self) -> None:
         """Authenticate and initialize the API client."""
@@ -135,7 +144,7 @@ class AttendanceService:
     def _ensure_client(self) -> None:
         """Create the API client on first use."""
         if not self._client:
-            self._client = ApiClient(get_access_token())
+            self._client = ApiClient(get_access_token(self._username, self._password))
 
     @staticmethod
     def attendance_payload(date: str, account: Account, texts: dict[str, str]) -> dict:

@@ -28,8 +28,12 @@ def _extract_csrf(html: str) -> str:
     return match.group(1)
 
 
-def get_access_token() -> str:
+def get_access_token(username: str = "", password: str = "") -> str:
     """Log in to Kemnaker SSO and obtain a Monev access token.
+
+    Args:
+        username: Username to authenticate. Empty uses the stored credential.
+        password: Password to authenticate. Empty uses the stored credential.
 
     Returns:
         Access token for the Monev API.
@@ -37,8 +41,8 @@ def get_access_token() -> str:
     Raises:
         Exception: When any login step fails.
     """
-    username = get_username()
-    password = get_password()
+    username = username or get_username()
+    password = password or get_password()
     if not username or not password:
         raise Exception("Kredensial Siapkerja belum diatur. Buka Settings untuk mengisi.")
 
