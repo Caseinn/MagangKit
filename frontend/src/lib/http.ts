@@ -1,46 +1,22 @@
-﻿import { clearCache } from '@/lib/query-cache'
+import { markAllStale } from '@/lib/query-cache'
 
 /** Base path the App API is served under. */
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
-
-/** How long a cached GET stays fresh before the next call refetches. */
-const CACHE_TTL_MS = 5000
-
-interface CacheEntry {
-  expiresAt: number
-  value: unknown
-}
 
 interface RequestOptions {
   body?: unknown
   method?: 'DELETE' | 'GET' | 'POST' | 'PUT'
 }
 
-const cache = new Map<string, CacheEntry>()
 const inFlight = new Map<string, Promise<unknown>>()
-
-/** Clears cached GET responses, optionally only those under a path prefix. */
-export function invalidate(prefix = ''): void {
-  for (const key of cache.keys()) {
-    if (key.startsWith(prefix)) {
-      cache.delete(key)
-    }
-  }
-}
 
 /** Sends a request to the App API and returns the raw JSON response. */
 export async function request(path: string, options: RequestOptions = {}): Promise<unknown> {
   const method = options.method ?? 'GET'
   if (method !== 'GET') {
     const value = await send(path, options)
-    cache.clear()
-    clearCache()
+    markAllStale()
     return value
-  }
-
-  const cached = cache.get(path)
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.value
   }
 
   const pending = inFlight.get(path)
@@ -48,12 +24,7 @@ export async function request(path: string, options: RequestOptions = {}): Promi
     return pending
   }
 
-  const promise = send(path, options)
-    .then((value) => {
-      cache.set(path, { expiresAt: Date.now() + CACHE_TTL_MS, value })
-      return value
-    })
-    .finally(() => inFlight.delete(path))
+  const promise = send(path, options).finally(() => inFlight.delete(path))
   inFlight.set(path, promise)
   return promise
 }

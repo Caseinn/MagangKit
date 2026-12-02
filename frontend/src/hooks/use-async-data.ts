@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
-  cacheGeneration,
   clearPending,
-  dropCache,
+  isStale,
+  markStale,
   readCache,
   readFetchedAt,
   readPending,
@@ -15,6 +15,7 @@ export interface AsyncData<T> {
   data: null | T
   error: null | string
   isLoading: boolean
+  patch: (updater: (data: T) => T) => void
   reload: () => void
   replace: (data: T) => void
 }
@@ -29,10 +30,14 @@ interface AsyncDataState<T> {
 const REVALIDATE_MIN_MS = 30_000
 
 /**
- * Loads data through a shared cache so a screen that remounts renders the last
- * result immediately instead of flashing a skeleton, while concurrent callers
- * share a single request. Cached screens revalidate quietly when the window
- * regains focus, and ``reload`` bypasses the cache to refetch.
+ * Loads data through a shared stale-while-revalidate cache.
+ *
+ * A screen that remounts renders the last result immediately instead of
+ * flashing a skeleton, while concurrent callers share a single request.
+ * ``isLoading`` stays false whenever data exists, so a silent refresh never
+ * blanks content. Cached screens revalidate quietly when the window regains
+ * focus, ``reload`` refetches without dropping what is on screen, and ``patch``
+ * folds a mutation result into the cache without a round trip.
  */
 export function useAsyncData<T>(load: () => Promise<T>, errorMessage: string): AsyncData<T> {
   const [state, setState] = useState<AsyncDataState<T>>(() => {
@@ -42,7 +47,6 @@ export function useAsyncData<T>(load: () => Promise<T>, errorMessage: string): A
       : { data: cached, error: null, isLoading: false }
   })
   const [revision, setRevision] = useState(0)
-  const generation = useRef(cacheGeneration())
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -56,12 +60,12 @@ export function useAsyncData<T>(load: () => Promise<T>, errorMessage: string): A
     let active = true
 
     const cached = readCache<T>(load)
-    if (cached !== undefined && generation.current === cacheGeneration()) {
+    const fresh = cached !== undefined && !isStale(load)
+    if (fresh) {
       return () => {
         active = false
       }
     }
-    generation.current = cacheGeneration()
 
     const request = readPending<T>(load) ?? track(load)
     request
@@ -73,11 +77,15 @@ export function useAsyncData<T>(load: () => Promise<T>, errorMessage: string): A
       })
       .catch((error: unknown) => {
         if (active) {
-          setState({
-            data: null,
-            error: error instanceof Error ? error.message : errorMessage,
-            isLoading: false,
-          })
+          setState((current) =>
+            current.data === null
+              ? {
+                  data: null,
+                  error: error instanceof Error ? error.message : errorMessage,
+                  isLoading: false,
+                }
+              : current,
+          )
         }
       })
 
@@ -92,7 +100,9 @@ export function useAsyncData<T>(load: () => Promise<T>, errorMessage: string): A
         return
       }
       const fetchedAt = readFetchedAt(load)
-      if (fetchedAt === undefined || Date.now() - fetchedAt < REVALIDATE_MIN_MS) {
+      const due =
+        isStale(load) || fetchedAt === undefined || Date.now() - fetchedAt >= REVALIDATE_MIN_MS
+      if (!due) {
         return
       }
       const request = readPending<T>(load) ?? track(load)
@@ -115,8 +125,12 @@ export function useAsyncData<T>(load: () => Promise<T>, errorMessage: string): A
   }, [load])
 
   const reload = useCallback(() => {
-    dropCache(load)
-    setState((current) => ({ ...current, error: null, isLoading: true }))
+    markStale(load)
+    setState((current) =>
+      current.data === null
+        ? { data: null, error: null, isLoading: true }
+        : { ...current, error: null },
+    )
     setRevision((value) => value + 1)
   }, [load])
 
@@ -128,7 +142,20 @@ export function useAsyncData<T>(load: () => Promise<T>, errorMessage: string): A
     [load],
   )
 
-  return { ...state, reload, replace }
+  const patch = useCallback(
+    (updater: (data: T) => T) => {
+      const current = readCache<T>(load)
+      if (current === undefined) {
+        return
+      }
+      const next = updater(current)
+      writeCache(load, next)
+      setState((state_) => (state_.data === null ? state_ : { ...state_, data: next }))
+    },
+    [load],
+  )
+
+  return { ...state, patch, reload, replace }
 }
 
 /** Runs a loader and shares its promise with concurrent mounts. */

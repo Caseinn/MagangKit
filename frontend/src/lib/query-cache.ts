@@ -1,42 +1,75 @@
 /**
- * A tiny shared cache for one-shot loaders.
+ * A tiny stale-while-revalidate cache for one-shot loaders.
  *
  * Hooks that load remote data keep their state in this module instead of in a
  * component, so remounting a screen (for example after navigating away and
- * back) renders the cached result immediately instead of flashing a skeleton
- * and refetching. Every entry remembers when it was stored so a screen can
- * revalidate quietly when the window regains focus. The HTTP layer clears the
- * whole cache after a mutation so the next read reflects the change.
+ * back) renders the cached result immediately instead of flashing a skeleton.
+ * Every entry remembers when it was stored and whether it is stale. A mutation
+ * marks every entry stale instead of deleting them, so screens keep painting
+ * the last result while they refetch quietly in the background.
  */
 
 interface CacheEntry<T> {
   fetchedAt: number
+  stale: boolean
   value: T
 }
 
 const store = new Map<unknown, CacheEntry<unknown>>()
 const pending = new Map<unknown, Promise<unknown>>()
-let generation = 0
-
-/** Returns a counter that changes whenever the cache is cleared. */
-export function cacheGeneration(): number {
-  return generation
-}
-
-/** Clears every cached value and bumps the generation. */
-export function clearCache(): void {
-  store.clear()
-  generation += 1
-}
 
 /** Removes an in-flight request for a loader once it settles. */
 export function clearPending(key: unknown): void {
   pending.delete(key)
 }
 
-/** Drops a loader's cached value so the next mount refetches it. */
-export function dropCache(key: unknown): void {
-  store.delete(key)
+/** Returns whether a loader's cached value needs a background refetch. */
+export function isStale(key: unknown): boolean {
+  const entry = store.get(key)
+  return entry ? entry.stale : true
+}
+
+/** Marks every cached value stale so screens refetch without losing their paint. */
+export function markAllStale(): void {
+  for (const entry of store.values()) {
+    entry.stale = true
+  }
+}
+
+/** Marks a loader's cached value stale so the next read refetches it. */
+export function markStale(key: unknown): void {
+  const entry = store.get(key)
+  if (entry) {
+    entry.stale = true
+  }
+}
+
+/**
+ * Loads a value ahead of the screen that needs it and stores it in the cache.
+ *
+ * A later `useAsyncData` mount reads the cached value and renders immediately
+ * instead of flashing a skeleton. The result is shared with concurrent mounts,
+ * so calling this twice never fires the loader twice. The returned promise
+ * rejects when the loader rejects; callers decide whether that matters.
+ */
+export function prefetch<T>(load: () => Promise<T>): Promise<T> {
+  const cached = readCache<T>(load)
+  if (cached !== undefined) {
+    return Promise.resolve(cached)
+  }
+  const pending = readPending<T>(load)
+  if (pending !== undefined) {
+    return pending
+  }
+  const promise = load()
+    .then((value) => {
+      writeCache(load, value)
+      return value
+    })
+    .finally(() => clearPending(load))
+  promise.catch(() => undefined)
+  writePending(load, promise)
+  return promise
 }
 
 /** Returns the cached value for a loader, or undefined when it is not cached. */
@@ -57,7 +90,7 @@ export function readPending<T>(key: unknown): Promise<T> | undefined {
 
 /** Stores a loader's value and when it was fetched. */
 export function writeCache<T>(key: unknown, value: T): void {
-  store.set(key, { fetchedAt: Date.now(), value })
+  store.set(key, { fetchedAt: Date.now(), stale: false, value })
 }
 
 /** Registers an in-flight request for a loader. */
