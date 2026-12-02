@@ -13,9 +13,9 @@ use std::{
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 const WINDOW_LABEL: &str = "main";
-const PORT_FILE_NAME: &str = "auto-absen-desktop-port.json";
-const ENGINE_DIR: &str = "auto-absen-engine";
-const ENGINE_EXE: &str = "auto-absen-engine.exe";
+const PORT_FILE_NAME: &str = "magangkit-desktop-port.json";
+const ENGINE_DIR: &str = "magangkit-engine";
+const ENGINE_EXE: &str = "magangkit-engine.exe";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -50,7 +50,7 @@ fn wait_for_port(path: &Path) -> Result<u16, Error> {
 }
 
 fn engine_path(app: &tauri::AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    if let Ok(custom) = std::env::var("AUTOABSEN_ENGINE") {
+    if let Ok(custom) = std::env::var("MAGANGKIT_ENGINE") {
         return Ok(PathBuf::from(custom));
     }
     let dir = app.path().resource_dir()?.join(ENGINE_DIR);
@@ -113,7 +113,7 @@ fn main() {
             let port = wait_for_port(&port_file_path())?;
             let url = format!("http://127.0.0.1:{port}").parse()?;
             WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::External(url))
-                .title("Auto Absen")
+                .title("MagangKit")
                 .inner_size(1200.0, 800.0)
                 .min_inner_size(900.0, 600.0)
                 .build()?;
@@ -122,7 +122,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to build Auto Absen")
+        .expect("failed to build MagangKit")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 let child = app.state::<EngineState>().0.lock().unwrap().take();
