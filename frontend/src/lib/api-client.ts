@@ -52,6 +52,11 @@ export async function fetchCalendar(period?: string): Promise<CalendarResponse> 
   return parse(CalendarResponseSchema, await request(`/calendar${query}`))
 }
 
+/** Returns whether a Siapkerja credential is stored. */
+export async function fetchCredential(): Promise<CredentialStatus> {
+  return parse(CredentialStatusSchema, await request('/credential'))
+}
+
 /** Returns the curriculum of every internship period. */
 export async function fetchCurriculum(): Promise<CurriculumResponse> {
   return parse(CurriculumResponseSchema, await request('/curriculum'))

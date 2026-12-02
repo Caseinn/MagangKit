@@ -1,7 +1,9 @@
 import {
+  BellSimpleRingingIcon,
   CheckCircleIcon,
   EyeIcon,
   EyeSlashIcon,
+  PaperPlaneTiltIcon,
   TelegramLogoIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
@@ -13,21 +15,32 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { useTelegramForm } from '@/hooks/use-telegram-form'
 
 interface SettingsTelegramCardProps {
+  enabled: boolean
   isClearing: boolean
   isSaving: boolean
+  isTesting: boolean
+  isToggling: boolean
   onClear: () => void
   onSave: (input: TelegramInput) => Promise<unknown>
+  onTest: () => void
+  onToggle: (enabled: boolean) => void
   telegram: TelegramConfig
 }
 
 export function SettingsTelegramCard({
+  enabled,
   isClearing,
   isSaving,
+  isTesting,
+  isToggling,
   onClear,
   onSave,
+  onTest,
+  onToggle,
   telegram,
 }: SettingsTelegramCardProps) {
   const {
@@ -55,15 +68,24 @@ export function SettingsTelegramCard({
                 : 'border-transparent bg-amber-100 text-amber-600'
             }
           >
-            {telegram.configured ? 'Aktif' : 'Belum Aktif'}
+            {telegram.configured ? 'Tersambung' : 'Belum Tersambung'}
           </Badge>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">{enabled ? 'Aktif' : 'Nonaktif'}</span>
+          <Switch
+            aria-label="Aktifkan pengingat lewat Telegram"
+            checked={enabled}
+            disabled={!telegram.configured || isToggling}
+            onCheckedChange={onToggle}
+          />
         </div>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3 border-t px-4 py-3">
         <p className="text-xs text-muted-foreground">
           Pengingat dan hasil absen otomatis dikirim lewat bot ini. Buat bot di @BotFather, lalu isi
-          token dan chat id Anda.
+          Token bot dan Chat ID Anda.
         </p>
 
         <div className="flex flex-col gap-1.5">
@@ -97,7 +119,7 @@ export function SettingsTelegramCard({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="telegram-chat-id">Chat Id</Label>
+          <Label htmlFor="telegram-chat-id">Chat ID</Label>
           <Input
             aria-invalid={Boolean(errors.chat_id)}
             autoComplete="off"
@@ -113,6 +135,21 @@ export function SettingsTelegramCard({
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t pt-3">
+          {telegram.configured && (
+            <Button
+              disabled={isClearing || isSaving || isTesting}
+              onClick={onTest}
+              size="xs"
+              variant="outline"
+            >
+              {isTesting ? (
+                <BellSimpleRingingIcon className="animate-pulse" weight="bold" />
+              ) : (
+                <PaperPlaneTiltIcon weight="bold" />
+              )}
+              {isTesting ? 'Mengirim\u2026' : 'Tes'}
+            </Button>
+          )}
           {telegram.configured && (
             <Button disabled={isClearing || isSaving} onClick={onClear} size="xs" variant="ghost">
               <TrashIcon weight="bold" />

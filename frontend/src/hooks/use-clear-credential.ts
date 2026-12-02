@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import { clearCredentials } from '@/lib/api-client'
+import { errorMessage } from '@/lib/error'
 
 interface ClearCredentialState {
   clear: () => Promise<boolean>
@@ -22,6 +24,9 @@ export function useClearCredential(onCleared?: () => void): ClearCredentialState
       await clearCredentials()
       onCleared?.()
       return true
+    } catch (error) {
+      toast.error(errorMessage(error, 'Gagal Menghapus Kredensial'))
+      return false
     } finally {
       setIsClearing(false)
     }

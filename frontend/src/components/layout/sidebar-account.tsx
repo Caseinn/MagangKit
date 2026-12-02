@@ -8,17 +8,6 @@ import { Link } from 'react-router'
 
 import type { MagangHubProfile } from '@/types/profile'
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -35,7 +24,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { useClearCredential } from '@/hooks/use-clear-credential'
 import { useLogout } from '@/hooks/use-logout'
 import { initialsOf } from '@/lib/format'
 
@@ -45,7 +33,6 @@ interface SidebarAccountProps {
 
 export function SidebarAccount({ profile }: SidebarAccountProps) {
   const { isMobile } = useSidebar()
-  const { clear, isClearing } = useClearCredential(() => window.location.reload())
   const { isLoggingOut, signOut } = useLogout()
 
   return (
@@ -96,36 +83,14 @@ export function SidebarAccount({ profile }: SidebarAccountProps) {
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={isLoggingOut} onSelect={() => signOut()}>
+            <DropdownMenuItem
+              disabled={isLoggingOut}
+              onSelect={() => signOut()}
+              title="Akhiri sesi. Absen otomatis tetap berjalan."
+            >
               <SignOutIcon className="size-4" />
               Keluar
             </DropdownMenuItem>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <DropdownMenuItem
-                  onSelect={(event) => event.preventDefault()}
-                  variant="destructive"
-                >
-                  <SignOutIcon className="size-4" />
-                  Hapus Kredensial
-                </DropdownMenuItem>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Hapus Kredensial Siapkerja?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Akun {profile.email} akan dihapus dari keyring perangkat ini. Anda perlu masuk
-                    lagi untuk memakai aplikasi.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Batal</AlertDialogCancel>
-                  <AlertDialogAction disabled={isClearing} onClick={clear} variant="destructive">
-                    {isClearing ? 'Menghapus\u2026' : 'Hapus'}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
