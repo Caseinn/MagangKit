@@ -43,6 +43,7 @@ ACTIONS = [
     "stipend",
     "doctor",
     "api",
+    "worker",
 ]
 
 
@@ -183,12 +184,129 @@ def _run_api(action: str, raw_input: str) -> int:
     return 0
 
 
+def _last_json(text: str):
+    """Return the last JSON value printed in ``text``, or None.
+
+    Args:
+        text: Captured stdout that may hold log lines around a JSON payload.
+
+    Returns:
+        The last JSON value that parses from some start position, or None.
+    """
+    starts = [index for index, char in enumerate(text) if char in "{["]
+    for index in reversed(starts):
+        try:
+            return json.loads(text[index:])
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+def _dispatch_read(svc: AttendanceService, action: str, extra: list[str], payload: dict) -> int:
+    """Run a reading command that prints its JSON payload.
+
+    Args:
+        svc: Authenticated attendance service.
+        action: Reading action name.
+        extra: Extra CLI arguments such as ``--period``.
+        payload: Request body carried by the worker protocol.
+
+    Returns:
+        The command's exit code.
+
+    Raises:
+        ValueError: When the action has no reading command.
+    """
+    period = ""
+    if "--period" in extra:
+        index = extra.index("--period")
+        if index + 1 < len(extra):
+            period = extra[index + 1]
+    if action == "dashboard":
+        return cmd_dashboard(svc, as_json=True)
+    if action == "calendar":
+        return cmd_calendar(svc, period=period, as_json=True)
+    if action == "curriculum":
+        return cmd_curriculum(svc, as_json=True)
+    if action == "me":
+        return cmd_me(svc, as_json=True)
+    if action == "reports":
+        return cmd_reports(svc, as_json=True)
+    if action == "stipend":
+        return cmd_stipend(svc, period=period, as_json=True)
+    if action == "history":
+        return cmd_history(svc, days=int(payload.get("days") or 30), as_json=True)
+    raise ValueError(f"Aksi baca tidak dikenal: {action}")
+
+
+def _worker_response(request: dict, svc: AttendanceService) -> dict:
+    """Run one worker request and return the protocol response.
+
+    Args:
+        request: Parsed request with ``kind``, ``action``, and optional
+            ``payload`` and ``extra``.
+        svc: Attendance service reused across requests.
+
+    Returns:
+        ``{"ok": True, "value": ...}`` on success or ``{"ok": False,
+        "error": ...}`` on failure.
+    """
+    kind = request.get("kind")
+    action = str(request.get("action") or "")
+    payload = request.get("payload") or {}
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "Payload harus berupa objek JSON"}
+    try:
+        if kind == "api":
+            with contextlib.redirect_stdout(io.StringIO()):
+                value = actions.dispatch(action, payload)
+            return {"ok": True, "value": value}
+        if kind == "read":
+            with contextlib.redirect_stdout(io.StringIO()) as buffer:
+                svc.login()
+                code = _dispatch_read(svc, action, list(request.get("extra") or []), payload)
+            value = _last_json(buffer.getvalue())
+            if code != 0 or value is None:
+                return {"ok": False, "error": "Engine gagal membaca data"}
+            return {"ok": True, "value": value}
+        return {"ok": False, "error": f"Jenis permintaan tidak dikenal: {kind}"}
+    except Exception as exc:
+        return {"ok": False, "error": user_error_text(exc)}
+
+
+def _run_worker() -> None:
+    """Serve engine requests from stdin as JSON lines until stdin closes.
+
+    The process stays alive so interpreter startup, imports, and the SSO login
+    are paid once per app session instead of once per request. Each line is one
+    request; each response is one line on stdout.
+    """
+    svc = AttendanceService()
+    real_stdout = sys.stdout
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            request = json.loads(line)
+        except json.JSONDecodeError as exc:
+            response = {"ok": False, "error": f"Permintaan bukan JSON: {exc}"}
+        else:
+            response = _worker_response(request, svc)
+        real_stdout.write(json.dumps(response, ensure_ascii=False, default=str) + "\n")
+        real_stdout.flush()
+
+
 def main() -> None:
     """Run the requested action and exit with its status code."""
     parser = _build_parser()
     args = parser.parse_args()
 
     state.apply_overrides()
+
+    if args.action == "worker":
+        _run_worker()
+        return
 
     if args.action == "doctor":
         sys.exit(cmd_doctor())

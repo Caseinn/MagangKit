@@ -33,16 +33,21 @@ reading action for machine-readable output.
 
 ## App API
 
-The App API is a FastAPI app in `server/`. It never imports the engine; every
-read and write shells out to `main.py`, so the JSON contract lives in one place.
+The App API is a FastAPI app in `server/`. It never imports the engine; a small
+pool of persistent `main.py worker` subprocesses runs every read and write, so
+the JSON contract lives in one place without paying interpreter startup and SSO
+login on every request.
 
 ```
 uv run uvicorn server.main:app --host 127.0.0.1 --port 8000
 ```
 
-App actions are reached through `main.py api --api-action <name>` with a JSON
-`--input` body. Reading actions (`dashboard`, `calendar`, `curriculum`, `me`,
-`reports`, `stipend`) are reached through `main.py <action> --json`.
+Each worker reads one JSON request per line and answers with one JSON line.
+App actions use `{"kind": "api", "action": ..., "payload": ...}`; reading
+actions (`dashboard`, `calendar`, `curriculum`, `me`, `reports`, `stipend`) use
+`{"kind": "read", "action": ..., "extra": [...]}`. The access token is cached in
+the OS keyring and shared across workers, and one exclusive lock serializes
+logins so only a single worker authenticates at a time.
 
 During development, `bun run --cwd=frontend dev` proxies `/api` to
 `http://127.0.0.1:8000`, so the frontend talks to the running App API.
