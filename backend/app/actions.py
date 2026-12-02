@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from app import scheduler, state
 from app.auth.credentials import clear_credentials, get_username, store_credentials
+from app.auth.sso import clear_token_cache
 from app.commands import cmd_absen, manual_texts_missing, readiness_issues, skip_reason
 from app.models.attendance import AttendanceService
 from app.utils.telegram import notify
@@ -199,6 +200,7 @@ def login_payload(username: str, password: str) -> dict:
     svc = AttendanceService(username=account_name, password=password)
     account = svc.me()
     store_credentials(account_name, password)
+    clear_token_cache()
     return {"username": account_name, "name": account.name}
 
 
@@ -209,6 +211,7 @@ def clear_credential_payload() -> dict:
         The cleared credential status.
     """
     clear_credentials()
+    clear_token_cache()
     return {"configured": False, "username": ""}
 
 
