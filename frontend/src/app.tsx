@@ -9,9 +9,11 @@ import { AppSidebar } from '@/components/layout/app-sidebar'
 import { Preloader } from '@/components/layout/preloader'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useDocumentMeta } from '@/hooks/use-document-meta'
 import { usePreloader } from '@/hooks/use-preloader'
 import { useProfile } from '@/hooks/use-profile'
 import { useSession } from '@/hooks/use-session'
+import { viewDescriptions } from '@/lib/document-meta'
 import { findGroupLabel, findNavigationItem, findViewByPath } from '@/lib/navigation'
 import { readSidebarOpen } from '@/lib/sidebar-state'
 import { AbsenPage } from '@/pages/absen-page'
@@ -79,6 +81,7 @@ function AppShell() {
   const location = useLocation()
   const activeView = findViewByPath(location.pathname)
   const activeItem = findNavigationItem(activeView)
+  useDocumentMeta(activeItem.label, viewDescriptions[activeView])
 
   return (
     <SidebarProvider defaultOpen={readSidebarOpen()}>

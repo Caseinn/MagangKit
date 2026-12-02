@@ -3,12 +3,16 @@ import type { LoginResult } from '@/types/auth'
 import { AuthCard } from '@/components/auth/auth-card'
 import { LoginForm } from '@/components/auth/login-form'
 import { BrandMark } from '@/components/shared/brand-mark'
+import { useDocumentMeta } from '@/hooks/use-document-meta'
+import { LOGIN_DESCRIPTION } from '@/lib/document-meta'
 
 interface LoginPageProps {
   onAuthenticated: (result: LoginResult) => void
 }
 
 export function LoginPage({ onAuthenticated }: LoginPageProps) {
+  useDocumentMeta('Masuk', LOGIN_DESCRIPTION)
+
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       <AuthCard className="hidden flex-col justify-between bg-primary p-10 lg:flex xl:p-16" />
