@@ -1,4 +1,9 @@
-"""Credential resolution: OS keyring first, `.env` fallback."""
+"""Secret storage: Siapkerja credentials and the Telegram bot token.
+
+Every app secret lives in the OS keyring under one service name. Each field is
+read through the same helper, and a `.env` fallback applies only to the
+Siapkerja credential so a headless scheduler or CLI can run from a seed.
+"""
 
 import json
 
@@ -10,14 +15,60 @@ from app.config import settings
 SERVICE_NAME = "auto-absen-maganghub"
 TOKEN_SERVICE = "auto-absen-maganghub-token"
 TOKEN_KEY = "access_token"
+TELEGRAM_TOKEN_KEY = "telegram_bot_token"
 
 
-def _from_keyring(field: str) -> str:
-    """Read a credential from the OS keyring, returning empty on any failure."""
+def _read(key: str, service: str = SERVICE_NAME) -> str:
+    """Read one secret from the OS keyring, returning empty on any failure.
+
+    Args:
+        key: Keyring entry name.
+        service: Keyring service name.
+
+    Returns:
+        The stored secret, or an empty string when absent or unreadable.
+    """
     try:
-        return keyring.get_password(SERVICE_NAME, field) or ""
+        return keyring.get_password(service, key) or ""
     except KeyringError:
         return ""
+
+
+def _write(key: str, value: str, service: str = SERVICE_NAME) -> bool:
+    """Write one secret to the OS keyring. An empty value deletes the entry.
+
+    Args:
+        key: Keyring entry name.
+        value: Secret to store.
+        service: Keyring service name.
+
+    Returns:
+        ``True`` when the keyring accepted the write, ``False`` otherwise.
+    """
+    if not value:
+        return _delete(key, service)
+    try:
+        keyring.set_password(service, key, value)
+        return True
+    except KeyringError:
+        return False
+
+
+def _delete(key: str, service: str = SERVICE_NAME) -> bool:
+    """Remove one secret from the OS keyring, ignoring an absent entry.
+
+    Args:
+        key: Keyring entry name.
+        service: Keyring service name.
+
+    Returns:
+        ``True`` when the delete did not fail.
+    """
+    try:
+        keyring.delete_password(service, key)
+    except KeyringError:
+        pass
+    return True
 
 
 def get_username() -> str:
@@ -26,7 +77,7 @@ def get_username() -> str:
     Returns:
         The stored username, or an empty string when none is configured.
     """
-    return _from_keyring("username") or settings.siapkerja_username
+    return _read("username") or settings.siapkerja_username
 
 
 def get_password() -> str:
@@ -35,7 +86,7 @@ def get_password() -> str:
     Returns:
         The stored password, or an empty string when none is configured.
     """
-    return _from_keyring("password") or settings.siapkerja_password
+    return _read("password") or settings.siapkerja_password
 
 
 def store_credentials(username: str, password: str) -> None:
@@ -44,21 +95,39 @@ def store_credentials(username: str, password: str) -> None:
     Args:
         username: Siapkerja username.
         password: Siapkerja password.
-
-    Raises:
-        KeyringError: When the OS keyring rejects the write.
     """
-    keyring.set_password(SERVICE_NAME, "username", username)
-    keyring.set_password(SERVICE_NAME, "password", password)
+    _write("username", username)
+    _write("password", password)
 
 
 def clear_credentials() -> None:
     """Remove stored credentials from the OS keyring, ignoring absent entries."""
-    for field in ("username", "password"):
-        try:
-            keyring.delete_password(SERVICE_NAME, field)
-        except KeyringError:
-            continue
+    _delete("username")
+    _delete("password")
+
+
+def get_telegram_token() -> str:
+    """Return the Telegram bot token from the keyring, or `.env` as fallback.
+
+    Returns:
+        The stored token, or an empty string when none is configured.
+    """
+    return _read(TELEGRAM_TOKEN_KEY) or settings.telegram_bot_token
+
+
+def store_telegram_token(token: str) -> None:
+    """Persist the Telegram bot token in the OS keyring.
+
+    Args:
+        token: Bot token. Empty leaves the stored token unchanged.
+    """
+    if token:
+        _write(TELEGRAM_TOKEN_KEY, token)
+
+
+def clear_telegram_token() -> None:
+    """Remove the Telegram bot token from the OS keyring."""
+    _delete(TELEGRAM_TOKEN_KEY)
 
 
 def read_cached_token(username: str) -> tuple[str, float] | None:
@@ -73,10 +142,7 @@ def read_cached_token(username: str) -> tuple[str, float] | None:
     Returns:
         The token and its absolute expiry as an epoch timestamp, or None.
     """
-    try:
-        raw = keyring.get_password(TOKEN_SERVICE, TOKEN_KEY)
-    except KeyringError:
-        return None
+    raw = _read(TOKEN_KEY, TOKEN_SERVICE)
     if not raw:
         return None
     try:
@@ -100,15 +166,9 @@ def store_cached_token(username: str, token: str, expires_at: float) -> None:
         expires_at: Absolute expiry as an epoch timestamp.
     """
     payload = json.dumps({"token": token, "expires_at": expires_at, "username": username})
-    try:
-        keyring.set_password(TOKEN_SERVICE, TOKEN_KEY, payload)
-    except KeyringError:
-        return
+    _write(TOKEN_KEY, payload, TOKEN_SERVICE)
 
 
 def clear_cached_token() -> None:
     """Remove the shared token from the OS keyring, ignoring an absent entry."""
-    try:
-        keyring.delete_password(TOKEN_SERVICE, TOKEN_KEY)
-    except KeyringError:
-        return
+    _delete(TOKEN_KEY, TOKEN_SERVICE)
