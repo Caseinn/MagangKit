@@ -63,9 +63,9 @@ def test_attendance_payload_uses_account_location():
     account = build_account()
     texts = {"activity_log": "a", "lesson_learned": "b", "obstacles": "c"}
     payload = AttendanceService.attendance_payload("2026-09-21", account, texts)
-    assert payload["latitude"] == "-6.2253422"
-    assert payload["longitude"] == "106.8175149"
-    assert payload["location"] == "KOTA ADM. JAKARTA SELATAN"
+    assert payload["latitude"] == "-6.2"
+    assert payload["longitude"] == "106.8"
+    assert payload["location"] == "KOTA CONTOH"
     assert payload["activity_log"] == "a"
     assert set(payload) == {
         "date",
