@@ -1,13 +1,10 @@
-export interface CurriculumGrade {
-  grade: string
-  subject: string
-}
+import type { z } from 'zod'
 
-export interface MonthlyReport {
-  curriculum_grades: CurriculumGrade[]
-  end_date: string
-  grades: Record<string, string>
-  mentor_feedback: string
-  start_date: string
-  state: string
-}
+import type {
+  CurriculumGrade as CurriculumGradeSchema,
+  MonthlyReport as MonthlyReportSchema,
+} from '@/schemas/evaluation'
+
+export type CurriculumGrade = z.infer<typeof CurriculumGradeSchema>
+
+export type MonthlyReport = z.infer<typeof MonthlyReportSchema>

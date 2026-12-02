@@ -1,12 +1,7 @@
 import type { AutomationHealth, DashboardResponse, SchedulerState } from '@/types/dashboard'
 
 import { useAsyncData } from '@/hooks/use-async-data'
-import { fetchDashboard, fetchSchedulerState } from '@/lib/api-client'
-
-interface DashboardPayload {
-  dashboard: DashboardResponse
-  schedulerState: SchedulerState
-}
+import { fetchDashboard } from '@/lib/api-client'
 
 interface DashboardState {
   automation: AutomationHealth | null
@@ -17,30 +12,22 @@ interface DashboardState {
   summaryTitle: string
 }
 
-/** Loads every block the Ringkasan screen needs in one pass. */
+/** Loads every block the Ringkasan screen needs in one request. */
 export function useDashboard(): DashboardState {
-  const { data, error, isLoading } = useAsyncData(loadDashboard, 'Gagal Memuat Ringkasan')
+  const { data, error, isLoading } = useAsyncData(fetchDashboard, 'Gagal Memuat Ringkasan')
 
   return {
     automation: data
       ? {
-          clock_in_time: data.dashboard.clock_in_time,
-          readiness: data.dashboard.readiness,
-          scheduler_state: data.schedulerState,
+          clock_in_time: data.clock_in_time,
+          readiness: data.readiness,
+          scheduler_state: data.scheduler_state,
         }
       : null,
-    data: data?.dashboard ?? null,
+    data,
     error,
     isLoading,
-    schedulerState: data?.schedulerState ?? 'missing',
-    summaryTitle: data
-      ? `Ringkasan Bulan ${data.dashboard.summary.month_number}`
-      : 'Ringkasan Bulan Ini',
+    schedulerState: data?.scheduler_state ?? 'missing',
+    summaryTitle: data ? `Ringkasan Bulan ${data.summary.month_number}` : 'Ringkasan Bulan Ini',
   }
-}
-
-function loadDashboard(): Promise<DashboardPayload> {
-  return Promise.all([fetchDashboard(), fetchSchedulerState()]).then(
-    ([dashboard, schedulerState]) => ({ dashboard, schedulerState }),
-  )
 }

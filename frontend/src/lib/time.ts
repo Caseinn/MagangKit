@@ -1,8 +1,8 @@
-const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/
+import { ClockTime } from '@/schemas/primitives'
 
 /** Reports whether a value is a valid 24-hour ``HH:MM`` clock time. */
 export function isValidTime(value: string): boolean {
-  return TIME_PATTERN.test(value.trim())
+  return ClockTime.safeParse(value).success
 }
 
 /** Strips everything but digits and colons, then caps the result at ``HH:MM``. */

@@ -1,48 +1,22 @@
-export interface BankAccount {
-  account_holder_name: string
-  account_number: string
-  bank_code: string
-  bank_name: string
-}
+import type { z } from 'zod'
 
-export interface ClaimReadiness {
-  blockers: StipendBlocker[]
-  period_end: string
-  period_start: string
-  ready: boolean
-  window: SubmissionWindow
-}
+import type {
+  BankAccount as BankAccountSchema,
+  ClaimReadiness as ClaimReadinessSchema,
+  StipendBlocker as StipendBlockerSchema,
+  StipendClaim as StipendClaimSchema,
+  StipendResponse as StipendResponseSchema,
+  SubmissionWindow as SubmissionWindowSchema,
+} from '@/schemas/stipend'
 
-export interface StipendBlocker {
-  code: string
-  dates: string[]
-  message: string
-}
+export type BankAccount = z.infer<typeof BankAccountSchema>
 
-export interface StipendClaim {
-  absent_days: number
-  bank_account: BankAccount
-  ineligible_days: number
-  missing_days: number
-  paid_leave_days: number
-  payable_days: number
-  period_end: string
-  period_start: string
-  present_days: number
-  rejected_days: number
-  result: string
-  submitted_at: null | string
-  total_working_days: number
-  unpaid_leave_days: number
-}
+export type ClaimReadiness = z.infer<typeof ClaimReadinessSchema>
 
-export interface StipendResponse {
-  claims: StipendClaim[]
-  readiness: ClaimReadiness | null
-}
+export type StipendBlocker = z.infer<typeof StipendBlockerSchema>
 
-export interface SubmissionWindow {
-  closes_at: string
-  is_open: boolean
-  opens_at: string
-}
+export type StipendClaim = z.infer<typeof StipendClaimSchema>
+
+export type StipendResponse = z.infer<typeof StipendResponseSchema>
+
+export type SubmissionWindow = z.infer<typeof SubmissionWindowSchema>

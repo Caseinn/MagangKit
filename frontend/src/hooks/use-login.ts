@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { CredentialStatus, LoginErrors } from '@/types/auth'
+import type { LoginErrors, LoginResult } from '@/types/auth'
 
 import { login } from '@/lib/api-client'
 import { validateCredentials } from '@/lib/auth'
@@ -13,8 +13,6 @@ interface LoginState {
   isVisible: boolean
   message: null | string
   password: string
-  remember: boolean
-  setRemember: (remember: boolean) => void
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>
   toggleVisibility: () => void
   updatePassword: (value: string) => void
@@ -28,10 +26,9 @@ interface LoginState {
  * Field errors are returned so the form can mark the offending input, while a
  * rejected login is surfaced as a message above the button.
  */
-export function useLogin(onSuccess: (status: CredentialStatus) => void): LoginState {
+export function useLogin(onSuccess: (result: LoginResult) => void): LoginState {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(true)
   const [isVisible, setIsVisible] = useState(false)
   const [errors, setErrors] = useState<LoginErrors>({})
   const [message, setMessage] = useState<null | string>(null)
@@ -48,9 +45,9 @@ export function useLogin(onSuccess: (status: CredentialStatus) => void): LoginSt
 
     setIsSubmitting(true)
     try {
-      const status = await login({ password, remember, username })
-      toast.success('Kredensial Siapkerja tersimpan')
-      onSuccess(status)
+      const result = await login({ password, username })
+      toast.success('Berhasil masuk')
+      onSuccess(result)
     } catch (error) {
       setMessage(errorMessage(error, 'Login Siapkerja gagal'))
     } finally {
@@ -64,8 +61,6 @@ export function useLogin(onSuccess: (status: CredentialStatus) => void): LoginSt
     isVisible,
     message,
     password,
-    remember,
-    setRemember,
     submit,
     toggleVisibility: () => setIsVisible((previous) => !previous),
     updatePassword: setPassword,

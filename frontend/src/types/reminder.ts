@@ -1,34 +1,25 @@
-import type { SchedulerState } from '@/types/dashboard'
+import type { z } from 'zod'
 
-export interface ReminderChannel {
-  configured: boolean
-  detail: string
-  id: ReminderChannelId
-  label: string
-  testable: boolean
-}
+import type {
+  ReminderChannelId as ReminderChannelIdSchema,
+  ReminderChannel as ReminderChannelSchema,
+  ReminderIssueKey as ReminderIssueKeySchema,
+  ReminderIssue as ReminderIssueSchema,
+  ReminderResponse as ReminderResponseSchema,
+  ReminderTone as ReminderToneSchema,
+  TestReminderResult as TestReminderResultSchema,
+} from '@/schemas/reminder'
 
-export type ReminderChannelId = 'telegram' | 'windows'
+export type ReminderChannel = z.infer<typeof ReminderChannelSchema>
 
-export interface ReminderIssue {
-  key: ReminderIssueKey
-  message: string
-}
+export type ReminderChannelId = z.infer<typeof ReminderChannelIdSchema>
 
-export type ReminderIssueKey = 'channel' | 'scheduler' | 'times'
+export type ReminderIssue = z.infer<typeof ReminderIssueSchema>
 
-export interface ReminderResponse {
-  channels: ReminderChannel[]
-  last_run_at: null | string
-  last_run_sent: boolean
-  next_run_at: null | string
-  scheduler_state: SchedulerState
-  times: string[]
-}
+export type ReminderIssueKey = z.infer<typeof ReminderIssueKeySchema>
 
-export type ReminderTone = 'active' | 'inactive' | 'invalid'
+export type ReminderResponse = z.infer<typeof ReminderResponseSchema>
 
-export interface TestReminderResult {
-  message: string
-  sent: boolean
-}
+export type ReminderTone = z.infer<typeof ReminderToneSchema>
+
+export type TestReminderResult = z.infer<typeof TestReminderResultSchema>

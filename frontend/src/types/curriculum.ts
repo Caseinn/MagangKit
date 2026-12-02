@@ -1,25 +1,13 @@
-export interface CurriculumMaterial {
-  description: string
-  duration_days_max: null | number
-  duration_days_min: null | number
-  id: string
-  month: null | number
-  sequence: null | number
-  subject: string
-  type: string
-}
+import type { z } from 'zod'
 
-export interface CurriculumPeriod {
-  end_date: string
-  learning_focus: null | string
-  materials: CurriculumMaterial[]
-  month_number: null | number
-  report_state: null | string
-  source: string
-  start_date: string
-}
+import type {
+  CurriculumMaterial as CurriculumMaterialSchema,
+  CurriculumPeriod as CurriculumPeriodSchema,
+  CurriculumResponse as CurriculumResponseSchema,
+} from '@/schemas/curriculum'
 
-export interface CurriculumResponse {
-  account: string
-  periods: CurriculumPeriod[]
-}
+export type CurriculumMaterial = z.infer<typeof CurriculumMaterialSchema>
+
+export type CurriculumPeriod = z.infer<typeof CurriculumPeriodSchema>
+
+export type CurriculumResponse = z.infer<typeof CurriculumResponseSchema>

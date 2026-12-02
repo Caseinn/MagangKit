@@ -105,7 +105,7 @@ function DayCell({ cell, isFocused, onFocus, onKeyDown, onSelect, today }: DayCe
     >
       <div
         className={cn(
-          'flex h-10 flex-col items-center justify-center gap-0.5 rounded-md border border-transparent text-sm transition-colors',
+          'flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-md border border-transparent px-0.5 py-1 text-sm transition-colors',
           (!state || state === 'future') && 'bg-muted/40 text-muted-foreground/50',
           state === 'off_day' && tone && tone.className,
           state === 'holiday' && tone && cn(tone.className, 'font-medium'),
@@ -117,7 +117,9 @@ function DayCell({ cell, isFocused, onFocus, onKeyDown, onSelect, today }: DayCe
         )}
       >
         <span className="tabular-nums">{Number(date.slice(8, 10))}</span>
-        <span className="text-[0.6rem] leading-none opacity-70">{caption || '\u00A0'}</span>
+        <span className="text-center text-[0.6rem] leading-tight opacity-70">
+          {caption || '\u00A0'}
+        </span>
       </div>
     </div>
   )

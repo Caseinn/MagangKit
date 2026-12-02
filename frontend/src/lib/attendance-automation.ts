@@ -5,6 +5,8 @@ import type {
   DailyLogDefaults,
 } from '@/types/attendance-automation'
 
+import { DAILY_LOG_MIN_LENGTH, DailyLogField } from '@/schemas/attendance-automation'
+
 export interface AbsenStatus {
   blockingIssues: AbsenIssue[]
   issues: AbsenIssue[]
@@ -66,7 +68,7 @@ export function deriveAbsenStatus(automation: AbsenAutomationResponse): AbsenSta
 }
 
 /** Minimum length, in characters, for every daily log field. */
-export const DAILY_LOG_MIN_LENGTH = 100
+export { DAILY_LOG_MIN_LENGTH }
 
 /** Every daily log field the portal expects, in display order. */
 const DAILY_LOG_KEYS: (keyof DailyLogDefaults)[] = ['activity_log', 'lesson_learned', 'obstacles']
@@ -74,7 +76,7 @@ const DAILY_LOG_KEYS: (keyof DailyLogDefaults)[] = ['activity_log', 'lesson_lear
 const DAILY_LOG_LABELS: Record<keyof DailyLogDefaults, string> = {
   activity_log: 'Uraian aktivitas',
   lesson_learned: 'Pembelajaran',
-  obstacles: 'Kendala',
+  obstacles: 'Kendala yang Dialami',
 }
 
 /** Reports whether every daily log field meets the minimum length. */
@@ -84,7 +86,7 @@ export function isDailyLogComplete(texts: DailyLogDefaults): boolean {
 
 /** Reports whether a daily log field meets the minimum length the portal expects. */
 export function isValidDailyLogField(value: string): boolean {
-  return value.trim().length >= DAILY_LOG_MIN_LENGTH
+  return DailyLogField.safeParse(value).success
 }
 
 /** Returns the Indonesian label and tint for the last automatic run. */

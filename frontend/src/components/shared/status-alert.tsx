@@ -20,9 +20,9 @@ export interface StatusAlertIssue {
 
 export interface StatusAlertLook {
   alertTone: StatusAlertTone
+  cardClassName: string
   heading: string
   icon: Icon
-  panelClassName: string
   tileClassName: string
 }
 
@@ -30,12 +30,12 @@ export type StatusAlertTone = 'active' | 'attention' | 'blocked'
 
 interface StatusAlertProps {
   actions?: StatusAlertAction[]
+  cardClassName?: string
   compactText: string
   description: string
   heading: string
   icon: Icon
   issues?: StatusAlertIssue[]
-  panelClassName?: string
   tileClassName: string
   title: string
   tone: StatusAlertTone
@@ -43,16 +43,16 @@ interface StatusAlertProps {
 
 /**
  * Renders one automation's health as a compact strip when healthy and as an
- * actionable panel when it needs attention, so every automation reads alike.
+ * actionable card when it needs attention, so every automation reads alike.
  */
 export function StatusAlert({
   actions = [],
+  cardClassName,
   compactText,
   description,
   heading,
   icon: Icon,
   issues = [],
-  panelClassName,
   tileClassName,
   title,
   tone,
@@ -78,7 +78,7 @@ export function StatusAlert({
   }
 
   return (
-    <Card className={cn('gap-3 p-4', panelClassName)} role="alert">
+    <Card className={cn('gap-3 p-4', cardClassName)} role="alert">
       <div className="flex flex-wrap items-start gap-3">
         <div
           className={cn(
@@ -129,7 +129,7 @@ export function StatusAlert({
   )
 }
 
-/** Mirrors a scheduler attention panel while its automation report is loading. */
+/** Mirrors a scheduler attention card while its automation report is loading. */
 export function StatusAlertSkeleton() {
   return (
     <Card className="gap-3 p-4">

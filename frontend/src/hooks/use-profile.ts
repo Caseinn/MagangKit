@@ -31,7 +31,7 @@ interface ProfileState {
   profile: MagangHubProfile
 }
 
-/** Returns the MagangHub identity shown across the Panel. */
+/** Returns the MagangHub identity shown across the app. */
 export function useProfile(): ProfileState {
   const { data, error, isLoading } = useAsyncData(fetchProfile, 'Gagal Memuat Profil')
 

@@ -20,7 +20,7 @@ const tones: Record<AttendanceState, AttendanceTone> = {
 }
 
 const shortLabels: Record<AttendanceState, string> = {
-  absent: 'Absen',
+  absent: 'Tidak Hadir',
   future: '',
   holiday: 'Libur',
   leave: 'Izin',

@@ -16,23 +16,23 @@ interface AbsenStatusCardProps {
 const looks: Record<'active' | 'inactive' | 'invalid', StatusAlertLook> = {
   active: {
     alertTone: 'active',
+    cardClassName: '',
     heading: 'Absen Otomatis',
     icon: SealCheckIcon,
-    panelClassName: '',
     tileClassName: 'bg-emerald-50 text-emerald-600',
   },
   inactive: {
     alertTone: 'attention',
+    cardClassName: 'border-amber-200 bg-amber-50/60',
     heading: 'Absen Otomatis Perlu Perhatian',
     icon: WarningIcon,
-    panelClassName: 'border-amber-200 bg-amber-50/60',
     tileClassName: 'bg-amber-100 text-amber-600',
   },
   invalid: {
     alertTone: 'blocked',
+    cardClassName: 'border-red-200 bg-red-50/60',
     heading: 'Absen Otomatis Perlu Diperbaiki',
     icon: ShieldWarningIcon,
-    panelClassName: 'border-red-200 bg-red-50/60',
     tileClassName: 'bg-red-100 text-red-600',
   },
 }
@@ -59,6 +59,7 @@ export function AbsenStatusCard({
   return (
     <StatusAlert
       actions={actions}
+      cardClassName={look.cardClassName}
       compactText={
         automation.clock_in_time
           ? `${automation.clock_in_time} \u00b7 ${status.label}`
@@ -74,7 +75,6 @@ export function AbsenStatusCard({
       heading={look.heading}
       icon={look.icon}
       issues={status.issues}
-      panelClassName={look.panelClassName}
       tileClassName={look.tileClassName}
       title={`Absen Otomatis${schedule}`}
       tone={look.alertTone}

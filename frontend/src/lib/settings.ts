@@ -1,7 +1,6 @@
 import type { TelegramConfig, TelegramErrors, TelegramInput } from '@/types/settings'
 
-const CHAT_ID_PATTERN = /^-?\d+$/
-const TOKEN_PATTERN = /^\d+:[\w-]+$/
+import { TelegramInput as TelegramInputSchema } from '@/schemas/settings'
 
 /**
  * Returns one message per Telegram field that cannot be saved.
@@ -11,19 +10,21 @@ const TOKEN_PATTERN = /^\d+:[\w-]+$/
  */
 export function validateTelegram(input: TelegramInput, current: TelegramConfig): TelegramErrors {
   const errors: TelegramErrors = {}
-  const token = input.token.trim()
-  const chatId = input.chat_id.trim()
-
-  if (!token && !current.configured) {
-    errors.token = 'Token bot Telegram wajib diisi'
-  } else if (token && !TOKEN_PATTERN.test(token)) {
-    errors.token = 'Format token tidak valid, contoh 123456:ABC-DEF'
+  const result = TelegramInputSchema.safeParse(input)
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      const field = issue.path[0]
+      if (field === 'chat_id' && !errors.chat_id) {
+        errors.chat_id = issue.message
+      }
+      if (field === 'token' && !errors.token) {
+        errors.token = issue.message
+      }
+    }
   }
 
-  if (!chatId) {
-    errors.chat_id = 'Chat id Telegram wajib diisi'
-  } else if (!CHAT_ID_PATTERN.test(chatId)) {
-    errors.chat_id = 'Chat id hanya berisi angka, boleh diawali tanda minus'
+  if (!input.token.trim() && !current.configured && !errors.token) {
+    errors.token = 'Token bot Telegram wajib diisi'
   }
 
   return errors

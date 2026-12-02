@@ -1,27 +1,13 @@
-import type { AttendanceState } from '@/types/dashboard'
+import type { z } from 'zod'
 
-export interface CalendarDay {
-  activity_log: null | string
-  approval: string
-  clock_in: null | string
-  created_at: null | string
-  date: string
-  holiday: null | string
-  holiday_scope: null | string
-  leave_reason: null | string
-  lesson_learned: null | string
-  obstacles: null | string
-  state: AttendanceState
-}
+import type {
+  CalendarDay as CalendarDaySchema,
+  CalendarPeriod as CalendarPeriodSchema,
+  CalendarResponse as CalendarResponseSchema,
+} from '@/schemas/history'
 
-export interface CalendarPeriod {
-  end_date: string
-  month_number: number
-  start_date: string
-}
+export type CalendarDay = z.infer<typeof CalendarDaySchema>
 
-export interface CalendarResponse {
-  active_period: string
-  periods: CalendarPeriod[]
-  rows: CalendarDay[]
-}
+export type CalendarPeriod = z.infer<typeof CalendarPeriodSchema>
+
+export type CalendarResponse = z.infer<typeof CalendarResponseSchema>

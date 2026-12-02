@@ -1,6 +1,6 @@
 import type { LoginErrors } from '@/types/auth'
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+import { LoginRequest } from '@/schemas/auth'
 
 /**
  * Returns one message per credential field that cannot be submitted.
@@ -9,18 +9,19 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * so only a value that looks like an email is held to email shape.
  */
 export function validateCredentials(username: string, password: string): LoginErrors {
+  const result = LoginRequest.safeParse({ password, username })
   const errors: LoginErrors = {}
-  const account = username.trim()
-
-  if (!account) {
-    errors.username = 'Email atau username wajib diisi'
-  } else if (account.includes('@') && !EMAIL_PATTERN.test(account)) {
-    errors.username = 'Format email tidak valid'
+  if (result.success) {
+    return errors
   }
-
-  if (!password) {
-    errors.password = 'Password wajib diisi'
+  for (const issue of result.error.issues) {
+    const field = issue.path[0]
+    if (field === 'username' && !errors.username) {
+      errors.username = issue.message
+    }
+    if (field === 'password' && !errors.password) {
+      errors.password = issue.message
+    }
   }
-
   return errors
 }

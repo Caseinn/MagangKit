@@ -1,8 +1,8 @@
-import { HardDriveIcon, KeyIcon, ShieldCheckIcon } from '@phosphor-icons/react'
+﻿import { HardDriveIcon, KeyIcon, ShieldCheckIcon } from '@phosphor-icons/react'
 
 import { BrandMark } from '@/components/shared/brand-mark'
 
-interface AuthPanelProps {
+interface AuthCardProps {
   className?: string
 }
 
@@ -25,7 +25,7 @@ const guarantees = [
 ]
 
 /** Context column that explains where the credential ends up. */
-export function AuthPanel({ className }: AuthPanelProps) {
+export function AuthCard({ className }: AuthCardProps) {
   return (
     <div className={className}>
       <BrandMark inverted />

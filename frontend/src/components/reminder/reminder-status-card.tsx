@@ -16,23 +16,23 @@ interface ReminderStatusCardProps {
 const looks: Record<'active' | 'inactive' | 'invalid', StatusAlertLook> = {
   active: {
     alertTone: 'active',
+    cardClassName: '',
     heading: 'Pengingat Otomatis',
     icon: SealCheckIcon,
-    panelClassName: '',
     tileClassName: 'bg-emerald-50 text-emerald-600',
   },
   inactive: {
     alertTone: 'attention',
+    cardClassName: 'border-amber-200 bg-amber-50/60',
     heading: 'Pengingat Belum Aktif',
     icon: BellRingingIcon,
-    panelClassName: 'border-amber-200 bg-amber-50/60',
     tileClassName: 'bg-amber-100 text-amber-600',
   },
   invalid: {
     alertTone: 'blocked',
+    cardClassName: 'border-red-200 bg-red-50/60',
     heading: 'Pengingat Perlu Diperbaiki',
     icon: ShieldWarningIcon,
-    panelClassName: 'border-red-200 bg-red-50/60',
     tileClassName: 'bg-red-100 text-red-600',
   },
 }
@@ -60,6 +60,7 @@ export function ReminderStatusCard({
   return (
     <StatusAlert
       actions={actions}
+      cardClassName={look.cardClassName}
       compactText={reminder.times.length > 0 ? `${times} \u00b7 ${status.label}` : status.label}
       description={
         schedulerOnly
@@ -69,7 +70,6 @@ export function ReminderStatusCard({
       heading={look.heading}
       icon={look.icon}
       issues={status.issues}
-      panelClassName={look.panelClassName}
       tileClassName={look.tileClassName}
       title="Pengingat Otomatis"
       tone={look.alertTone}

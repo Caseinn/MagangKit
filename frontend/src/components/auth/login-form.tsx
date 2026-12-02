@@ -1,16 +1,15 @@
 import { EyeIcon, EyeSlashIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
-import type { CredentialStatus } from '@/types/auth'
+import type { LoginResult } from '@/types/auth'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useLogin } from '@/hooks/use-login'
 
 interface LoginFormProps {
-  onAuthenticated: (status: CredentialStatus) => void
+  onAuthenticated: (result: LoginResult) => void
 }
 
 /** Credential form that submits a Siapkerja account and password. */
@@ -21,8 +20,6 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
     isVisible,
     message,
     password,
-    remember,
-    setRemember,
     submit,
     toggleVisibility,
     updatePassword,
@@ -71,17 +68,6 @@ export function LoginForm({ onAuthenticated }: LoginFormProps) {
           </Button>
         </div>
         {errors.password ? <p className="text-xs text-destructive">{errors.password}</p> : null}
-      </div>
-
-      <div className="flex items-center gap-3">
-        <Checkbox
-          checked={remember}
-          id="remember"
-          onCheckedChange={(next) => setRemember(next === true)}
-        />
-        <Label className="text-sm font-normal text-muted-foreground" htmlFor="remember">
-          Ingat perangkat ini
-        </Label>
       </div>
 
       {message ? (

@@ -1,17 +1,17 @@
-import type { CredentialStatus } from '@/types/auth'
+import type { LoginResult } from '@/types/auth'
 
-import { AuthPanel } from '@/components/auth/auth-panel'
+import { AuthCard } from '@/components/auth/auth-card'
 import { LoginForm } from '@/components/auth/login-form'
 import { BrandMark } from '@/components/shared/brand-mark'
 
 interface LoginPageProps {
-  onAuthenticated: (status: CredentialStatus) => void
+  onAuthenticated: (result: LoginResult) => void
 }
 
 export function LoginPage({ onAuthenticated }: LoginPageProps) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <AuthPanel className="hidden flex-col justify-between bg-primary p-10 lg:flex xl:p-16" />
+      <AuthCard className="hidden flex-col justify-between bg-primary p-10 lg:flex xl:p-16" />
 
       <div className="flex items-center justify-center px-4 py-10 sm:px-6">
         <div className="flex w-full max-w-sm flex-col gap-8">

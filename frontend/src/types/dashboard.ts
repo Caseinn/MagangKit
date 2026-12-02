@@ -1,67 +1,37 @@
-export type AttendanceState =
-  'absent' | 'future' | 'holiday' | 'leave' | 'not_yet' | 'off_day' | 'present'
+import type { z } from 'zod'
 
-export interface AttendanceSummary {
-  absent_days: number
-  end_date: string
-  holiday_days: number
-  leave_days: number
-  month_number: number
-  off_days: number
-  present_days: number
-  start_date: string
-  total_days: number
-}
+import type {
+  AttendanceState as AttendanceStateSchema,
+  AttendanceSummary as AttendanceSummarySchema,
+  AutomationHealth as AutomationHealthSchema,
+  DailyActivity as DailyActivitySchema,
+  DashboardResponse as DashboardResponseSchema,
+  PendingApproval as PendingApprovalSchema,
+  ReadinessIssueKey as ReadinessIssueKeySchema,
+  ReadinessIssue as ReadinessIssueSchema,
+  ReadinessReport as ReadinessReportSchema,
+  SchedulerState as SchedulerStateSchema,
+  TodayStatus as TodayStatusSchema,
+} from '@/schemas/dashboard'
 
-export interface AutomationHealth {
-  clock_in_time: null | string
-  readiness: ReadinessReport
-  scheduler_state: SchedulerState
-}
+export type AttendanceState = z.infer<typeof AttendanceStateSchema>
 
-export interface DailyActivity {
-  approval: string
-  clock_in: null | string
-  created_at: null | string
-  date: string
-  holiday: null | string
-  leave_reason: null | string
-  state: AttendanceState
-}
+export type AttendanceSummary = z.infer<typeof AttendanceSummarySchema>
 
-export interface DashboardResponse {
-  clock_in_time: string
-  pending: PendingApproval
-  readiness: ReadinessReport
-  recent: DailyActivity[]
-  summary: AttendanceSummary
-  today: TodayStatus
-}
+export type AutomationHealth = z.infer<typeof AutomationHealthSchema>
 
-export interface PendingApproval {
-  count: number
-  earliest_date: null | string
-}
+export type DailyActivity = z.infer<typeof DailyActivitySchema>
 
-export interface ReadinessIssue {
-  key: ReadinessIssueKey
-  message: string
-}
+export type DashboardResponse = z.infer<typeof DashboardResponseSchema>
 
-export type ReadinessIssueKey =
-  'credentials' | 'daily_log' | 'reminder_times' | 'scheduler' | 'telegram'
+export type PendingApproval = z.infer<typeof PendingApprovalSchema>
 
-export interface ReadinessReport {
-  issues: ReadinessIssue[]
-  ready: boolean
-}
+export type ReadinessIssue = z.infer<typeof ReadinessIssueSchema>
 
-export type SchedulerState = 'active' | 'drift' | 'missing'
+export type ReadinessIssueKey = z.infer<typeof ReadinessIssueKeySchema>
 
-export interface TodayStatus {
-  can_absen: boolean
-  created_at: null | string
-  date: string
-  skip_reason: null | string
-  state: AttendanceState
-}
+export type ReadinessReport = z.infer<typeof ReadinessReportSchema>
+
+export type SchedulerState = z.infer<typeof SchedulerStateSchema>
+
+export type TodayStatus = z.infer<typeof TodayStatusSchema>

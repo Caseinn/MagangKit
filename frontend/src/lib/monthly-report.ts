@@ -81,7 +81,7 @@ export function latestReportStart(reports: MonthlyReport[]): string {
   return ordered[ordered.length - 1].start_date
 }
 
-/** Returns every aspect a mentor graded, in the Panel's canonical order. */
+/** Returns every aspect a mentor graded, in the app's canonical order. */
 export function orderedGrades(grades: Record<string, string>): GradedAspect[] {
   return reportAspects
     .filter((aspect) => grades[aspect.key])

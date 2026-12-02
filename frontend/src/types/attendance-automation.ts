@@ -1,36 +1,24 @@
-import type { DailyActivity, SchedulerState } from '@/types/dashboard'
+import type { z } from 'zod'
 
-export interface AbsenAutomationResponse {
-  clock_in_time: null | string
-  daily_log: DailyLogDefaults
-  issues: AbsenIssue[]
-  last_run_at: null | string
-  last_run_status: AbsenRunStatus
-  next_run_at: null | string
-  scheduler_state: SchedulerState
-  telegram_configured: boolean
-  today: DailyActivity
-}
+import type {
+  AbsenAutomationResponse as AbsenAutomationResponseSchema,
+  AbsenIssueKey as AbsenIssueKeySchema,
+  AbsenIssue as AbsenIssueSchema,
+  AbsenRunResult as AbsenRunResultSchema,
+  AbsenRunStatus as AbsenRunStatusSchema,
+  DailyLogDefaults as DailyLogDefaultsSchema,
+} from '@/schemas/attendance-automation'
 
-export interface AbsenIssue {
-  key: AbsenIssueKey
-  message: string
-}
+export type AbsenAutomationResponse = z.infer<typeof AbsenAutomationResponseSchema>
 
-export type AbsenIssueKey = 'credentials' | 'daily_log' | 'missing_time' | 'scheduler'
+export type AbsenIssue = z.infer<typeof AbsenIssueSchema>
 
-export interface AbsenRunResult {
-  date: string
-  message: string
-  sent: boolean
-}
+export type AbsenIssueKey = z.infer<typeof AbsenIssueKeySchema>
 
-export type AbsenRunStatus = 'failed' | 'never' | 'sent' | 'skipped'
+export type AbsenRunResult = z.infer<typeof AbsenRunResultSchema>
 
-export interface DailyLogDefaults {
-  activity_log: string
-  lesson_learned: string
-  obstacles: string
-}
+export type AbsenRunStatus = z.infer<typeof AbsenRunStatusSchema>
+
+export type DailyLogDefaults = z.infer<typeof DailyLogDefaultsSchema>
 
 export type ManualAbsenTexts = DailyLogDefaults

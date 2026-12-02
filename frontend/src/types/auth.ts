@@ -1,18 +1,19 @@
-/** Credential state stored for the Siapkerja account. */
-export interface CredentialStatus {
-  configured: boolean
-  username: string
-}
+import type { z } from 'zod'
 
-/** Field errors returned when a login submission is rejected before sending. */
-export interface LoginErrors {
-  password?: string
-  username?: string
-}
+import type {
+  CredentialStatus as CredentialStatusSchema,
+  LoginErrors as LoginErrorsSchema,
+  LoginRequest as LoginRequestSchema,
+  LoginResult as LoginResultSchema,
+  SessionStatus as SessionStatusSchema,
+} from '@/schemas/auth'
 
-/** Credential pair submitted from the login form. */
-export interface LoginRequest {
-  password: string
-  remember: boolean
-  username: string
-}
+export type CredentialStatus = z.infer<typeof CredentialStatusSchema>
+
+export type LoginErrors = z.infer<typeof LoginErrorsSchema>
+
+export type LoginRequest = z.infer<typeof LoginRequestSchema>
+
+export type LoginResult = z.infer<typeof LoginResultSchema>
+
+export type SessionStatus = z.infer<typeof SessionStatusSchema>

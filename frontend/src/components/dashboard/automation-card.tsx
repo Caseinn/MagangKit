@@ -17,21 +17,21 @@ interface AutomationCardProps {
 
 const toneLooks: Record<AutomationTone, AutomationAlertLook> = {
   active: {
+    cardClassName: '',
     heading: 'Absen Otomatis',
     icon: SealCheckIcon,
-    panelClassName: '',
     tileClassName: 'bg-emerald-50 text-emerald-600',
   },
   attention: {
+    cardClassName: 'border-amber-200 bg-amber-50/60',
     heading: 'Absen Otomatis Perlu Dicek',
     icon: WarningIcon,
-    panelClassName: 'border-amber-200 bg-amber-50/60',
     tileClassName: 'bg-amber-100 text-amber-600',
   },
   blocked: {
+    cardClassName: 'border-red-200 bg-red-50/60',
     heading: 'Absen Otomatis Bisa Gagal',
     icon: ShieldWarningIcon,
-    panelClassName: 'border-red-200 bg-red-50/60',
     tileClassName: 'bg-red-100 text-red-600',
   },
 }
@@ -51,12 +51,12 @@ export function AutomationCard({ automation, isLoading, onOpenSettings }: Automa
   return (
     <StatusAlert
       actions={[{ label: 'Perbaiki', onClick: onOpenSettings }]}
+      cardClassName={look.cardClassName}
       compactText={status.label}
       description={`${blockedRun} tidak akan terkirim sampai semua diperbaiki`}
       heading={look.heading}
       icon={look.icon}
       issues={[...status.blockingIssues, ...status.warnings]}
-      panelClassName={look.panelClassName}
       tileClassName={look.tileClassName}
       title={`Absen Otomatis${schedule}`}
       tone={status.tone}

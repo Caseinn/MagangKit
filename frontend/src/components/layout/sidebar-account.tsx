@@ -36,6 +36,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { useClearCredential } from '@/hooks/use-clear-credential'
+import { useLogout } from '@/hooks/use-logout'
 import { initialsOf } from '@/lib/format'
 
 interface SidebarAccountProps {
@@ -45,6 +46,7 @@ interface SidebarAccountProps {
 export function SidebarAccount({ profile }: SidebarAccountProps) {
   const { isMobile } = useSidebar()
   const { clear, isClearing } = useClearCredential(() => window.location.reload())
+  const { isLoggingOut, signOut } = useLogout()
 
   return (
     <SidebarMenu>
@@ -94,6 +96,10 @@ export function SidebarAccount({ profile }: SidebarAccountProps) {
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={isLoggingOut} onSelect={() => signOut()}>
+              <SignOutIcon className="size-4" />
+              Keluar
+            </DropdownMenuItem>
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <DropdownMenuItem
@@ -109,7 +115,7 @@ export function SidebarAccount({ profile }: SidebarAccountProps) {
                   <AlertDialogTitle>Hapus Kredensial Siapkerja?</AlertDialogTitle>
                   <AlertDialogDescription>
                     Akun {profile.email} akan dihapus dari keyring perangkat ini. Anda perlu masuk
-                    lagi untuk memakai Panel.
+                    lagi untuk memakai aplikasi.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

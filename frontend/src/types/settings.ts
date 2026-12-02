@@ -1,15 +1,13 @@
-export interface TelegramConfig {
-  chat_id: string
-  configured: boolean
-  token_hint: string
-}
+import type { z } from 'zod'
 
-export interface TelegramErrors {
-  chat_id?: string
-  token?: string
-}
+import type {
+  TelegramConfig as TelegramConfigSchema,
+  TelegramErrors as TelegramErrorsSchema,
+  TelegramInput as TelegramInputSchema,
+} from '@/schemas/settings'
 
-export interface TelegramInput {
-  chat_id: string
-  token: string
-}
+export type TelegramConfig = z.infer<typeof TelegramConfigSchema>
+
+export type TelegramErrors = z.infer<typeof TelegramErrorsSchema>
+
+export type TelegramInput = z.infer<typeof TelegramInputSchema>
