@@ -8,19 +8,19 @@ interface AuthCardProps {
 
 const guarantees = [
   {
-    body: 'Email dan password disimpan di keyring sistem operasi, bukan di basis data aplikasi.',
+    body: 'Tersimpan Lokal Di Perangkat Ini, Bukan Di Server Aplikasi.',
     icon: KeyIcon,
-    title: 'Kredensial di perangkat Anda',
+    title: 'Password Tersimpan Lokal',
   },
   {
-    body: 'Kredensial hanya dikirim ke SSO Kemnaker saat absen dijalankan.',
+    body: 'Kredensial Hanya Dikirim Ke Kemnaker Saat Masuk Dan Saat Absen Otomatis.',
     icon: ShieldCheckIcon,
-    title: 'Tidak disebar ke server lain',
+    title: 'Tidak Disebar Ke Server Lain',
   },
   {
-    body: 'Sesi absen berjalan lokal, jadi perangkat ini tetap memegang kendali penuh.',
+    body: 'Sesi Berakhir Saat Aplikasi Ditutup, Jadi Anda Masuk Lagi Setiap Membuka.',
     icon: HardDriveIcon,
-    title: 'Absen tanpa cloud',
+    title: 'Sesi Tidak Disimpan',
   },
 ]
 
@@ -33,11 +33,10 @@ export function AuthCard({ className }: AuthCardProps) {
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3">
           <h1 className="text-3xl font-semibold text-primary-foreground xl:text-4xl">
-            Masuk dengan akun Siapkerja
+            Masuk Dengan Akun Siapkerja
           </h1>
           <p className="text-primary-foreground/75">
-            Gunakan akun MagangHub yang sama dengan portal Kemnaker, jadi absen otomatis tetap
-            tercatat atas nama Anda.
+            Pakai Akun MagangHub Yang Sama Dengan Portal Kemnaker.
           </p>
         </div>
 

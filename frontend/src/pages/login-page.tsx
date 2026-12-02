@@ -1,3 +1,5 @@
+import { KeyIcon } from '@phosphor-icons/react'
+
 import type { LoginResult } from '@/types/auth'
 
 import { AuthCard } from '@/components/auth/auth-card'
@@ -22,13 +24,18 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
           <BrandMark className="lg:hidden" />
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="text-2xl font-semibold">Masuk ke MagangHub</h2>
+            <h2 className="text-2xl font-semibold">Masuk Ke MagangHub</h2>
             <p className="text-sm text-muted-foreground">
-              Gunakan akun Siapkerja yang sama dengan portal Kemnaker.
+              Pakai Akun Siapkerja Yang Sama Dengan Portal Kemnaker.
             </p>
           </div>
 
           <LoginForm onAuthenticated={onAuthenticated} />
+
+          <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            <KeyIcon className="size-3.5 shrink-0" weight="bold" />
+            Kredensial Tersimpan Lokal Di Perangkat Ini.
+          </p>
         </div>
       </div>
     </div>
