@@ -28,7 +28,7 @@ const socialLinks: SocialLink[] = [
 export function AppFooter() {
   return (
     <footer className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-3 px-4 py-3 text-muted-foreground sm:flex-row md:px-6">
-      <p className="text-xs">© {new Date().getFullYear()} Auto Absen MagangHub</p>
+      <p className="text-xs">© {new Date().getFullYear()} MagangKit</p>
       <div className="flex items-center gap-4">
         {socialLinks.map((social) => (
           <a

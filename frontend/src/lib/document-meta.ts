@@ -1,9 +1,9 @@
 import type { NavigationView } from '@/types/navigation'
 
-export const SITE_NAME = 'Auto Absen MagangHub'
+export const SITE_NAME = 'MagangKit'
 
 export const LOGIN_DESCRIPTION =
-  'Masuk ke Auto Absen MagangHub dengan akun Siapkerja untuk mengaktifkan absen otomatis.'
+  'Masuk ke MagangKit dengan akun Siapkerja untuk mengaktifkan absen otomatis.'
 
 export const NOT_FOUND_TITLE = 'Halaman Tidak Ditemukan'
 

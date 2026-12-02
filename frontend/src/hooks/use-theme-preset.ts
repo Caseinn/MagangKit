@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 
 import { type ThemePreset, toThemePreset } from '@/lib/theme-presets'
 
-const STORAGE_KEY = 'auto-absen-theme-preset'
+const STORAGE_KEY = 'magangkit-theme-preset'
 const TRANSITION_CLASS = 'theme-switching'
 const FALLBACK_DURATION = 600
 const REVEAL_DURATION = 800

@@ -55,7 +55,7 @@ export function AppSidebar({ activeView, profile }: AppSidebarProps) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg" tooltip="Auto Absen MagangHub">
+            <SidebarMenuButton asChild size="lg" tooltip="MagangKit">
               <Link to="/">
                 <BrandMark compact />
               </Link>
