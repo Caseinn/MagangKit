@@ -1,7 +1,7 @@
 [project]
 name = "auto-absen-backend"
 version = "0.1.0"
-description = "Attendance engine and local Panel API."
+description = "Attendance engine and local App API."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
