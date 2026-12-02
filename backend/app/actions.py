@@ -1,0 +1,466 @@
+"""App-facing JSON actions.
+
+Every function returns a plain dict that matches the app's frontend contract.
+The HTTP server in ``backend/server`` never imports this module; it calls the
+same actions through ``main.py`` and passes the JSON through. Keeping the
+shape in one place means the app and the engine cannot drift.
+"""
+
+from datetime import timedelta
+
+from app import scheduler, state
+from app.auth.credentials import clear_credentials, get_username, store_credentials
+from app.commands import cmd_absen, manual_texts_missing, readiness_issues, skip_reason
+from app.models.attendance import AttendanceService
+from app.utils.telegram import notify
+from app.utils.time import now_wib, parse_time, today_str
+
+
+def _require_time(value: str, label: str) -> str:
+    """Return the trimmed time or raise when it is not ``HH:MM``.
+
+    Args:
+        value: Candidate time.
+        label: Field name used in the error message.
+
+    Returns:
+        The trimmed, valid time.
+
+    Raises:
+        ValueError: When the value is not a valid ``HH:MM`` time.
+    """
+    if parse_time(value) is None:
+        raise ValueError(f"{label} tidak valid, gunakan format HH:MM")
+    return value.strip()
+
+
+def _next_run_at(time_value: str) -> str | None:
+    """Return the next occurrence of a clock time as an ISO timestamp.
+
+    Args:
+        time_value: Clock time in ``HH:MM`` format.
+
+    Returns:
+        The next timestamp at that time, or None when it cannot be parsed.
+    """
+    parsed = parse_time(time_value)
+    if parsed is None:
+        return None
+    now = now_wib()
+    target = now.replace(hour=parsed[0], minute=parsed[1], second=0, microsecond=0)
+    if target <= now:
+        target = target + timedelta(days=1)
+    return target.isoformat()
+
+
+def _today_activity(svc: AttendanceService) -> dict:
+    """Return today's attendance state for the app.
+
+    Args:
+        svc: Authenticated attendance service.
+
+    Returns:
+        Today's state block, always present even when the engine call fails.
+    """
+    today = today_str()
+    activity = {
+        "approval": "",
+        "clock_in": None,
+        "created_at": None,
+        "date": today,
+        "holiday": None,
+        "leave_reason": None,
+        "state": "not_yet",
+    }
+    try:
+        account = svc.me()
+        entry = svc.get_log(today)
+        if entry:
+            activity["clock_in"] = entry.clock_in
+            activity["state"] = "present"
+        elif skip_reason(account):
+            activity["state"] = "off_day"
+    except Exception:
+        pass
+    return activity
+
+
+def _telegram_configured(telegram: dict) -> bool:
+    """Return whether both Telegram settings are present.
+
+    Args:
+        telegram: Telegram settings with ``bot_token`` and ``chat_id``.
+
+    Returns:
+        ``True`` when the bot token and chat id are both set.
+    """
+    return bool(telegram["bot_token"] and telegram["chat_id"])
+
+
+def automation_payload() -> dict:
+    """Return the Absen Otomatis screen payload.
+
+    Returns:
+        Clock-in time, daily log defaults, readiness issues, last/next run, the
+        scheduler state, whether Telegram is configured, and today's state.
+    """
+    last = state.get_last_run()
+    clock_in = state.get_clock_in_time()
+    telegram = state.get_telegram()
+    registered = scheduler.attendance_registered()
+    issues = readiness_issues()
+    if not registered:
+        issues.append(
+            {
+                "key": "scheduler",
+                "message": "Absen otomatis belum terjadwal di sistem",
+            }
+        )
+    return {
+        "clock_in_time": clock_in,
+        "daily_log": state.get_daily_log(),
+        "issues": issues,
+        "last_run_at": last["at"],
+        "last_run_status": last["status"],
+        "next_run_at": _next_run_at(clock_in),
+        "scheduler_state": scheduler.scheduler_state(registered),
+        "telegram_configured": _telegram_configured(telegram),
+        "today": _today_activity(AttendanceService()),
+    }
+
+
+def reminder_payload() -> dict:
+    """Return the Pengingat Otomatis screen payload.
+
+    Returns:
+        Reminder channels, last/next run, scheduler state, and reminder times.
+    """
+    telegram = state.get_telegram()
+    times = sorted(state.get_reminder_times())
+    last = state.get_last_run()
+    next_at = _next_run_at(times[0]) if times else None
+    return {
+        "channels": [
+            {
+                "configured": _telegram_configured(telegram),
+                "detail": "Bot token dan chat id diisi di Pengaturan.",
+                "id": "telegram",
+                "label": "Telegram",
+                "testable": True,
+            },
+            {
+                "configured": True,
+                "detail": "Pengingat tampil sebagai notifikasi Windows di perangkat ini.",
+                "id": "windows",
+                "label": "Notifikasi Windows",
+                "testable": True,
+            },
+        ],
+        "last_run_at": last["at"],
+        "last_run_sent": last["status"] == "sent",
+        "next_run_at": next_at,
+        "scheduler_state": scheduler.scheduler_state(),
+        "times": times,
+    }
+
+
+def credential_payload() -> dict:
+    """Return whether a Siapkerja credential is configured.
+
+    Returns:
+        The credential status with ``configured`` and ``username``.
+    """
+    username = get_username()
+    return {"configured": bool(username), "username": username}
+
+
+def login_payload(username: str, password: str) -> dict:
+    """Verify a Siapkerja credential against MagangHub and store it.
+
+    The credential is only stored after MagangHub accepts it, so a rejected
+    login never overwrites a working credential.
+
+    Args:
+        username: Siapkerja username or email.
+        password: Siapkerja password.
+
+    Returns:
+        The authenticated username and participant name.
+
+    Raises:
+        ValueError: When either field is empty.
+        Exception: When MagangHub rejects the credential or cannot be reached.
+    """
+    account_name = username.strip()
+    if not account_name:
+        raise ValueError("Email atau username wajib diisi")
+    if not password:
+        raise ValueError("Password wajib diisi")
+    svc = AttendanceService(username=account_name, password=password)
+    account = svc.me()
+    store_credentials(account_name, password)
+    return {"username": account_name, "name": account.name}
+
+
+def clear_credential_payload() -> dict:
+    """Remove the stored Siapkerja credential.
+
+    Returns:
+        The cleared credential status.
+    """
+    clear_credentials()
+    return {"configured": False, "username": ""}
+
+
+def telegram_payload() -> dict:
+    """Return the Telegram bot settings, hiding the token.
+
+    Returns:
+        The chat id, whether it is configured, and a token hint.
+    """
+    telegram = state.get_telegram()
+    token = telegram["bot_token"]
+    hint = f"{token[:6]}\u2026{token[-4:]}" if token else ""
+    return {
+        "chat_id": telegram["chat_id"],
+        "configured": _telegram_configured(telegram),
+        "token_hint": hint,
+    }
+
+
+def save_telegram(bot_token: str, chat_id: str) -> dict:
+    """Persist Telegram bot settings.
+
+    Args:
+        bot_token: Telegram bot token. Empty keeps the stored token.
+        chat_id: Telegram chat id.
+
+    Returns:
+        The saved settings, hiding the token.
+
+    Raises:
+        ValueError: When the chat id is empty and no token is stored.
+    """
+    current = state.get_telegram()
+    token = bot_token.strip() or current["bot_token"]
+    chat = chat_id.strip()
+    if not token:
+        raise ValueError("Token bot Telegram wajib diisi")
+    if not chat:
+        raise ValueError("Chat id Telegram wajib diisi")
+    state.set_telegram(token, chat)
+    return telegram_payload()
+
+
+def clear_telegram() -> dict:
+    """Remove the stored Telegram bot settings.
+
+    Returns:
+        The cleared settings.
+    """
+    state.set_telegram("", "")
+    return telegram_payload()
+
+
+def set_clock_in_time(value: str) -> dict:
+    """Persist a new clock-in time and reschedule the attendance task.
+
+    Args:
+        value: Clock-in time in ``HH:MM`` format.
+
+    Returns:
+        The refreshed automation payload.
+
+    Raises:
+        ValueError: When the time is invalid.
+        OSError: When the scheduler cannot be updated.
+    """
+    valid = _require_time(value, "Jam absen")
+    state.set_clock_in_time(valid)
+    if scheduler.attendance_registered():
+        scheduler.register_attendance(valid)
+    return automation_payload()
+
+
+def set_daily_log(texts: dict) -> dict:
+    """Persist new daily log defaults.
+
+    Args:
+        texts: Daily log text keyed by field name.
+
+    Returns:
+        The refreshed automation payload.
+    """
+    state.set_daily_log(texts)
+    return automation_payload()
+
+
+def set_reminder_times(values: list[str]) -> dict:
+    """Persist new reminder times.
+
+    Args:
+        values: Reminder times in ``HH:MM`` format.
+
+    Returns:
+        The refreshed reminder payload.
+
+    Raises:
+        ValueError: When no time is given or one is invalid.
+    """
+    unique = []
+    for raw in values:
+        value = raw.strip()
+        if value and value not in unique:
+            unique.append(_require_time(value, "Jam pengingat"))
+    if not unique:
+        raise ValueError("Minimal satu jam pengingat")
+    state.set_reminder_times(sorted(unique))
+    return reminder_payload()
+
+
+def set_scheduler(enabled: bool) -> dict:
+    """Register or remove the attendance task, then report the state.
+
+    Args:
+        enabled: Whether the attendance task should be registered.
+
+    Returns:
+        The resulting scheduler state.
+
+    Raises:
+        OSError: When the scheduler cannot be updated while enabling.
+    """
+    if enabled:
+        scheduler.register_attendance(state.get_clock_in_time())
+    else:
+        scheduler.remove_attendance()
+    return {"scheduler_state": scheduler.scheduler_state()}
+
+
+def scheduler_status() -> dict:
+    """Return the attendance task scheduler state without touching the network.
+
+    Returns:
+        The scheduler state, read from the operating system directly.
+    """
+    return {"scheduler_state": scheduler.scheduler_state()}
+
+
+def _record_attendance_run(texts: dict) -> dict:
+    """Submit today's attendance and record the outcome.
+
+    Args:
+        texts: Daily log text keyed by ``activity_log``, ``lesson_learned``,
+            and ``obstacles``.
+
+    Returns:
+        The run result with ``date``, ``message``, and ``sent``.
+    """
+    code = cmd_absen(AttendanceService(), texts=texts)
+    sent = code == 0
+    state.set_last_run(now_wib().isoformat(), "sent" if sent else "failed")
+    message = "Absen hari ini terkirim" if sent else "Absen hari ini gagal dikirim"
+    return {"date": today_str(), "message": message, "sent": sent}
+
+
+def run_absen_now() -> dict:
+    """Run today's attendance through the engine and record the outcome.
+
+    Returns:
+        The run result with ``date``, ``message``, and ``sent``.
+    """
+    return _record_attendance_run(state.get_daily_log())
+
+
+def submit_manual(texts: dict) -> dict:
+    """Submit today's attendance using text typed in the manual form.
+
+    Args:
+        texts: Daily log text keyed by ``activity_log``, ``lesson_learned``,
+            and ``obstacles``.
+
+    Returns:
+        The run result with ``date``, ``message``, and ``sent``.
+
+    Raises:
+        ValueError: When a required field is empty.
+    """
+    missing = manual_texts_missing(texts)
+    if missing:
+        raise ValueError(f"Kolom berikut wajib diisi: {', '.join(missing)}")
+    return _record_attendance_run(texts)
+
+
+def test_reminder(channel_id: str) -> dict:
+    """Send a test reminder through one channel.
+
+    Args:
+        channel_id: Channel to test, ``telegram`` or ``windows``.
+
+    Returns:
+        The result with ``message`` and ``sent``.
+    """
+    telegram = state.get_telegram()
+    if channel_id == "telegram":
+        if not _telegram_configured(telegram):
+            return {"message": "Notifikasi Telegram belum dikonfigurasi", "sent": False}
+        notify("Pesan tes dari Auto Absen.")
+        return {"message": "Pesan tes terkirim lewat Telegram", "sent": True}
+    if channel_id == "windows":
+        return {"message": "Notifikasi Windows aktif di perangkat ini", "sent": True}
+    return {"message": "Saluran notifikasi tidak dikenal", "sent": False}
+
+
+def dispatch(action: str, payload: dict) -> dict:
+    """Run one app action and return its JSON payload.
+
+    Args:
+        action: Action name the app requested.
+        payload: Request body, already parsed from JSON, possibly empty.
+
+    Returns:
+        The action's JSON payload.
+
+    Raises:
+        ValueError: When the action is unknown or its input is invalid.
+    """
+    if action == "automation":
+        return automation_payload()
+    if action == "reminder":
+        return reminder_payload()
+    if action == "credential":
+        return credential_payload()
+    if action == "login":
+        return login_payload(
+            str(payload.get("username", "")),
+            str(payload.get("password", "")),
+        )
+    if action == "clear-credential":
+        return clear_credential_payload()
+    if action == "telegram":
+        return telegram_payload()
+    if action == "save-telegram":
+        return save_telegram(
+            str(payload.get("token", "")),
+            str(payload.get("chat_id", "")),
+        )
+    if action == "clear-telegram":
+        return clear_telegram()
+    if action == "set-clock-in":
+        return set_clock_in_time(str(payload.get("clock_in_time", "")))
+    if action == "set-daily-log":
+        return set_daily_log(payload)
+    if action == "set-reminder-times":
+        values = payload.get("times") or []
+        return set_reminder_times([str(value) for value in values])
+    if action == "scheduler":
+        return set_scheduler(bool(payload.get("enabled", False)))
+    if action == "scheduler-status":
+        return scheduler_status()
+    if action == "run-absen":
+        return run_absen_now()
+    if action == "submit-manual":
+        return submit_manual(payload)
+    if action == "test-reminder":
+        return test_reminder(str(payload.get("channel_id", "")))
+    raise ValueError(f"Aksi tidak dikenal: {action}")
