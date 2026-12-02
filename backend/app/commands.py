@@ -49,6 +49,15 @@ STATE_LABEL = {
 NO_PERIOD_MESSAGE = "[FAIL] Periode magang tidak ditemukan pada profil."
 ALREADY_ABSEN_MESSAGE = "[OK] Sudah absen hari ini."
 
+HISTORY_NOTE = {
+    "leave": "Izin",
+    "off_day": "Libur",
+    "present": "Hadir",
+    "absent": "Tidak Hadir",
+    "not_yet": "Belum absen",
+    "future": "Akan datang",
+}
+
 
 def _mark_attendance(status: str) -> None:
     """Record the outcome of an attendance run.
@@ -178,7 +187,7 @@ def skip_reason(account: Account) -> str | None:
         return "Hari ini libur"
     holiday = find_holiday(holiday_service(), today_str(), account.province_code)
     if holiday:
-        return f"{holiday.date} hari libur: {holiday.name}"
+        return f"Libur {holiday.name} ({holiday.date})"
     return None
 
 
@@ -205,7 +214,11 @@ def validate_env() -> bool:
 
 
 def _texts() -> dict[str, str]:
-    """Return the daily log text from settings."""
+    """Return the daily log text from settings.
+
+    Returns:
+        The activity, lesson, and obstacle text keyed by field name.
+    """
     return {
         "activity_log": settings.activity_log,
         "lesson_learned": settings.lesson_learned,
@@ -216,6 +229,20 @@ def _texts() -> dict[str, str]:
 def _print_json(payload) -> None:
     """Print a payload as indented JSON."""
     log(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+
+
+def _profile_line(label: str, value: str, width: int = 12) -> str:
+    """Format one aligned label and value line.
+
+    Args:
+        label: Field label shown on the left.
+        value: Field value shown after the padding.
+        width: Column width the label is padded to.
+
+    Returns:
+        The label padded to the column followed by the value.
+    """
+    return f"{label + ':':<{width}}{value}"
 
 
 def manual_texts_missing(texts: dict[str, str]) -> list[str]:
@@ -253,7 +280,7 @@ def cmd_absen(svc: AttendanceService, texts: dict[str, str] | None = None) -> in
     if texts is None:
         if not validate_env():
             _mark_attendance("failed")
-            notify("[FAIL] Konfigurasi tidak lengkap. Cek absen.log untuk detail.")
+            notify("[FAIL] Konfigurasi belum lengkap. Lengkapi pengaturan sebelum absen otomatis.")
             return 1
         payload_texts = _texts()
     else:
@@ -361,11 +388,11 @@ def cmd_status(svc: AttendanceService, days: int = 1) -> int:
                 return 0
             log(f"Belum ada absen pada {today_str()}")
             return 0
-        log(f"Status: {entry.date}")
-        log(f"  Aktivitas:  {entry.activity_log or 'tidak tercatat'}")
-        log(f"  Pelajaran:  {entry.lesson_learned or 'tidak tercatat'}")
-        log(f"  Kendala:    {entry.obstacles or 'tidak tercatat'}")
-        log(f"  Status:     {_label(entry.state or '')}")
+        log(f"Status absen {entry.date}")
+        log(_profile_line("  Aktivitas", entry.activity_log or "tidak tercatat", width=14))
+        log(_profile_line("  Pelajaran", entry.lesson_learned or "tidak tercatat", width=14))
+        log(_profile_line("  Kendala", entry.obstacles or "tidak tercatat", width=14))
+        log(_profile_line("  Status", _label(entry.state or ""), width=14))
         return 0
 
     start = date_str(days - 1)
@@ -483,17 +510,10 @@ def cmd_history(svc: AttendanceService, days: int = 30, as_json: bool = False) -
         return 0
 
     for row in rows:
-        note = ""
         if row["state"] == "holiday":
             note = f"Libur: {row['holiday']}"
-        elif row["state"] == "leave":
-            note = "Izin"
-        elif row["state"] == "off_day":
-            note = "Libur"
-        elif row["state"] == "present":
-            note = "Hadir"
-        elif row["state"] == "absent":
-            note = "Tidak Hadir"
+        else:
+            note = HISTORY_NOTE[row["state"]]
         log(f"[OK] {row['date']}  {note}")
     return 0
 
@@ -540,14 +560,14 @@ def readiness_issues() -> list[dict]:
         issues.append(
             {
                 "key": "credentials",
-                "message": "Kredensial SiapKerja belum diisi",
+                "message": "Kredensial Siapkerja belum diisi",
             }
         )
     if not (settings.activity_log and settings.lesson_learned and settings.obstacles):
         issues.append(
             {
                 "key": "daily_log",
-                "message": "Teks Aktivitas Harian masih kosong",
+                "message": "Teks absen harian belum diisi",
             }
         )
     bad_times = invalid_reminder_times()
@@ -562,7 +582,7 @@ def readiness_issues() -> list[dict]:
         issues.append(
             {
                 "key": "telegram",
-                "message": "Notifikasi Telegram belum dikonfigurasi",
+                "message": "Notifikasi Telegram belum diatur",
             }
         )
     return issues
@@ -752,17 +772,22 @@ def cmd_me(svc: AttendanceService, as_json: bool = False) -> int:
             }
         )
         return 0
-    log(f"Nama:      {account.name}")
-    log(f"Email:     {account.email}")
-    log(f"Peran:     {account.job_role}")
-    log(f"Perusahaan:{' ' if not account.company else ''}{account.company}")
-    log(f"Alamat:    {account.company_address}")
-    log(f"Mentor:    {account.mentor_name} <{account.mentor_email}>")
-    log(f"Batch:     {account.batch_name}")
-    log(f"Periode:   {account.start_date} s/d {account.end_date}")
-    log(f"Lokasi:    {account.location_label} ({account.latitude}, {account.longitude})")
-    log(f"Hari libur:{' ' if not account.off_days else ''}{', '.join(account.off_days)}")
-    log(f"Aktif:     {'Ya' if account.active else 'Tidak'}")
+    log(_profile_line("Nama", account.name))
+    log(_profile_line("Email", account.email))
+    log(_profile_line("Peran", account.job_role))
+    log(_profile_line("Perusahaan", account.company or "-"))
+    log(_profile_line("Alamat", account.company_address or "-"))
+    log(_profile_line("Mentor", f"{account.mentor_name} <{account.mentor_email}>"))
+    log(_profile_line("Batch", account.batch_name))
+    log(_profile_line("Periode", f"{account.start_date} s/d {account.end_date}"))
+    log(
+        _profile_line(
+            "Lokasi",
+            f"{account.location_label} ({account.latitude}, {account.longitude})",
+        )
+    )
+    log(_profile_line("Hari libur", ", ".join(account.off_days) or "-"))
+    log(_profile_line("Aktif", "Ya" if account.active else "Tidak"))
     return 0
 
 
