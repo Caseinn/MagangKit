@@ -4,7 +4,6 @@ import contextlib
 import os
 import re
 import time
-from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -17,11 +16,12 @@ from app.auth.credentials import (
     read_cached_token,
     store_cached_token,
 )
-from app.config import PROJECT_DIR, settings
+from app.config import settings
+from app.paths import data_dir
 from app.utils.errors import UserError
 
 TOKEN_TTL_SECONDS = 20 * 60
-LOGIN_LOCK_FILE = Path(PROJECT_DIR) / ".login.lock"
+LOGIN_LOCK_FILE = data_dir() / ".login.lock"
 LOGIN_LOCK_TIMEOUT = 45
 LOGIN_LOCK_STALE_SECONDS = 60
 

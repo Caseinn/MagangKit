@@ -5,12 +5,11 @@ knows, such as the workweek, the placement location, and the internship window,
 is read from the account profile instead of being duplicated in `.env`.
 """
 
-from pathlib import Path
-
 from pydantic_settings import BaseSettings
 
-PROJECT_DIR = Path(__file__).resolve().parents[2]
-ENV_FILE = PROJECT_DIR / ".env"
+from app.paths import data_dir
+
+ENV_FILE = data_dir() / ".env"
 
 
 class Settings(BaseSettings):

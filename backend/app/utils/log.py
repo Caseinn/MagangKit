@@ -2,11 +2,11 @@
 
 import sys
 
-from app.config import PROJECT_DIR
+from app.paths import data_dir
 from app.utils.permissions import restrict_to_current_user
 from app.utils.time import now_wib
 
-LOG_FILE = PROJECT_DIR / "absen.log"
+LOG_FILE = data_dir() / "absen.log"
 
 
 def log(msg: str) -> None:

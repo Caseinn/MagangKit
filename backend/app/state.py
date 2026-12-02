@@ -17,10 +17,11 @@ from app.auth.credentials import (
     store_telegram_token,
 )
 from app.channels import CHANNEL_IDS
-from app.config import PROJECT_DIR, settings
+from app.config import settings
+from app.paths import data_dir
 from app.utils.permissions import restrict_to_current_user
 
-STATE_FILE = PROJECT_DIR / "app-state.json"
+STATE_FILE = data_dir() / "app-state.json"
 
 
 def _default_channels() -> dict[str, bool]:

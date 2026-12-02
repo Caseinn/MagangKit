@@ -7,8 +7,9 @@ shell out to ``schtasks`` so no third-party dependency is required.
 
 import json
 import subprocess
+import sys
 
-from app.config import PROJECT_DIR
+from app.paths import is_frozen, resource_dir
 
 ATTENDANCE_TASK = "AutoAbsenAttendance"
 REMINDER_TASK_PREFIX = "AutoAbsenReminder"
@@ -32,13 +33,23 @@ def _run(args: list[str]) -> subprocess.CompletedProcess:
     )
 
 
-def _task_path() -> str:
-    """Return the command that runs the engine entry point.
+def _task_command(action: str) -> str:
+    """Return the command line a scheduled task runs for an engine action.
+
+    A frozen build runs the installed executable directly, while development
+    runs the interpreter against ``main.py`` so both layouts register a task
+    that actually starts the engine.
+
+    Args:
+        action: Engine action such as ``absen`` or ``remind``.
 
     Returns:
-        A quoted path to ``main.py`` under the project directory.
+        A quoted command line that starts the engine and runs ``action``.
     """
-    return f'"{PROJECT_DIR / "main.py"}"'
+    if is_frozen():
+        return f'"{sys.executable}" {action}'
+    entry = resource_dir() / "main.py"
+    return f'"{sys.executable}" -X utf8 "{entry}" {action}'
 
 
 def _register(name: str, action: str, schedule_time: str) -> None:
@@ -52,7 +63,7 @@ def _register(name: str, action: str, schedule_time: str) -> None:
     Raises:
         OSError: When ``schtasks`` cannot register the task.
     """
-    command = f"{_task_path()} {action}"
+    command = _task_command(action)
     result = _run(
         [
             "schtasks",

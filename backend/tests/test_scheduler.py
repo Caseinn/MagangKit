@@ -1,5 +1,8 @@
 """Tests for the OS scheduler task management."""
 
+import types
+from pathlib import Path
+
 import app.scheduler as scheduler
 
 
@@ -82,3 +85,21 @@ def test_attendance_info_returns_none_without_task(monkeypatch):
         "last_run_at": None,
         "next_run_at": None,
     }
+
+
+def test_task_command_runs_main_script_in_development(monkeypatch):
+    monkeypatch.setattr(scheduler, "is_frozen", lambda: False)
+    monkeypatch.setattr(scheduler, "resource_dir", lambda: Path("C:/repo/backend"))
+
+    command = scheduler._task_command("absen")
+
+    assert "-X utf8" in command
+    assert "C:/repo/backend/main.py" in command.replace("\\", "/")
+    assert command.endswith("absen")
+
+
+def test_task_command_runs_executable_when_frozen(monkeypatch):
+    monkeypatch.setattr(scheduler, "is_frozen", lambda: True)
+    monkeypatch.setattr(scheduler, "sys", types.SimpleNamespace(executable="C:/App/AutoAbsen.exe"))
+
+    assert scheduler._task_command("remind") == '"C:/App/AutoAbsen.exe" remind'
