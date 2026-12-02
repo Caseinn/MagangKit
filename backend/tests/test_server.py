@@ -202,3 +202,68 @@ def test_reports_endpoint_returns_list(client, monkeypatch):
     response = client.get("/api/reports")
     assert response.status_code == 200
     assert response.json()[0]["grades"]["attitude"] == "EXCELLENT"
+
+
+def test_protected_endpoint_requires_session_cookie(client, monkeypatch):
+    _login(client, monkeypatch)
+    client.cookies.clear()
+    assert client.get("/api/automation").status_code == 401
+
+
+def test_login_sets_httponly_strict_cookie(client, monkeypatch):
+    response = _login(client, monkeypatch)
+    cookie = response.headers["set-cookie"].lower()
+    assert server_main.SESSION_COOKIE in cookie
+    assert "httponly" in cookie
+    assert "samesite=strict" in cookie
+
+
+def test_foreign_origin_unsafe_request_is_rejected(client, monkeypatch):
+    _login(client, monkeypatch)
+    response = client.post("/api/absen/run", headers={"Origin": "http://evil.example"})
+    assert response.status_code == 403
+
+
+def test_same_origin_unsafe_request_is_allowed(client, monkeypatch):
+    _login(client, monkeypatch)
+    _stub_api(monkeypatch, {"date": "2026-12-02", "message": "ok", "sent": True, "skipped": False})
+    response = client.post("/api/absen/run", headers={"Origin": "http://testserver"})
+    assert response.status_code == 200
+
+
+def test_untrusted_host_is_rejected(client):
+    response = client.get("/api/session", headers={"Host": "evil.example"})
+    assert response.status_code == 400
+
+
+def test_api_docs_are_disabled():
+    app = server_main.create_app()
+    assert app.openapi_url is None
+    assert app.docs_url is None
+    assert app.redoc_url is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/../../.env", "/..%2f..%2f.env", "/C:/Windows/win.ini", "//server/share/file"],
+)
+def test_static_route_never_escapes_build_root(client, path):
+    response = client.get(path)
+    assert response.status_code in (200, 404)
+    assert b"SIAPKERJA_PASSWORD" not in response.content
+    assert b"TELEGRAM_BOT_TOKEN=" not in response.content
+
+
+def test_static_candidate_rejects_escape_paths():
+    assert server_main._static_candidate("../../.env") is None
+    assert server_main._static_candidate("C:/Windows/win.ini") is None
+    assert server_main._static_candidate("//server/share/file") is None
+    assert server_main._static_candidate("") is None
+
+
+def test_static_candidate_accepts_build_file(tmp_path, monkeypatch):
+    build = tmp_path / "dist"
+    build.mkdir()
+    (build / "index.html").write_text("ok", encoding="utf-8")
+    monkeypatch.setattr(server_main, "FRONTEND_DIST", build)
+    assert server_main._static_candidate("index.html") == (build / "index.html").resolve()

@@ -9,18 +9,26 @@ only, so restarting the app always starts unauthenticated even though the
 Siapkerja credential stays in the OS keyring for the engine to use.
 """
 
+import secrets
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from server import contracts
 from server.engine import EngineError, api_action, read_action
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+SESSION_COOKIE = "auto_absen_session"
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+ALLOWED_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 @dataclass
@@ -28,6 +36,7 @@ class Session:
     """The in-memory login state for the current launch."""
 
     authenticated: bool = False
+    token: str = ""
     username: str = ""
 
 
@@ -84,45 +93,148 @@ def _read_call(action: str, extra: list[str] | None = None):
     return _call(read_action, action, extra, status_code=502)
 
 
+def _origin_allowed(request: Request) -> bool:
+    """Report whether a request's origin permits a state-changing call.
+
+    A same-origin browser request sends ``Origin`` matching the host it already
+    reached, and ``TrustedHostMiddleware`` has limited that host to loopback, so
+    that case is accepted. The Vite development origins are accepted so the
+    dev server can call the API. Anything else is a foreign origin.
+
+    Args:
+        request: Incoming request.
+
+    Returns:
+        ``True`` when the request may proceed, ``False`` for a foreign origin.
+    """
+    origin = request.headers.get("origin")
+    if not origin:
+        return request.headers.get("sec-fetch-site", "") in ("", "same-origin", "none")
+    if origin in ALLOWED_ORIGINS:
+        return True
+    return urlparse(origin).hostname == request.url.hostname
+
+
+def _has_session(session: Session, request: Request) -> bool:
+    """Report whether a request carries this launch's valid session cookie.
+
+    Args:
+        session: The launch's in-memory session.
+        request: Incoming request.
+
+    Returns:
+        ``True`` when the session is authenticated and the cookie matches.
+    """
+    presented = request.cookies.get(SESSION_COOKIE, "")
+    return (
+        session.authenticated
+        and bool(presented)
+        and bool(session.token)
+        and secrets.compare_digest(presented, session.token)
+    )
+
+
+def _static_candidate(path: str) -> Path | None:
+    """Resolve a request path to a file inside the built frontend, if any.
+
+    Args:
+        path: Requested asset path from the catch-all route.
+
+    Returns:
+        The resolved file under the frontend build, or None when the path is
+        absolute, uses a drive or UNC form, escapes the build root, or is not a
+        regular file.
+    """
+    if not path or path.startswith(("/", "\\")) or PureWindowsPath(path).drive:
+        return None
+    root = FRONTEND_DIST.resolve()
+    try:
+        candidate = (root / path).resolve()
+    except (OSError, RuntimeError):
+        return None
+    if not candidate.is_relative_to(root) or not candidate.is_file():
+        return None
+    return candidate
+
+
 def create_app() -> FastAPI:
     """Build the App application.
 
     Returns:
         The configured FastAPI app.
     """
-    app = FastAPI(title="Auto Absen", version="1.0.0")
+    app = FastAPI(
+        title="Auto Absen",
+        version="1.0.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=[*LOOPBACK_HOSTS, "testserver"],
+    )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_origins=list(ALLOWED_ORIGINS),
         allow_methods=["*"],
         allow_headers=["*"],
     )
     session = Session()
 
-    def require_session() -> None:
-        """Reject a request unless the app is authenticated for this launch.
+    @app.middleware("http")
+    async def reject_cross_site_unsafe(request: Request, call_next):
+        """Reject a state-changing request that a foreign origin initiated.
+
+        Args:
+            request: Incoming request.
+            call_next: Next ASGI handler.
+
+        Returns:
+            The downstream response, or a 403 for a cross-site unsafe request.
+        """
+        if request.method in SAFE_METHODS or _origin_allowed(request):
+            return await call_next(request)
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Permintaan lintas situs ditolak."},
+        )
+
+    def require_session(request: Request) -> None:
+        """Reject a request unless it carries this launch's session cookie.
+
+        Args:
+            request: Incoming request carrying the session cookie.
 
         Raises:
-            HTTPException: With status 401 when not authenticated.
+            HTTPException: With status 401 when the session is missing.
         """
-        if not session.authenticated:
+        if not _has_session(session, request):
             raise HTTPException(status_code=401, detail="Belum masuk. Silakan login kembali.")
 
     @app.get("/api/session", response_model=contracts.SessionStatus)
-    def get_session() -> dict:
+    def get_session(request: Request) -> dict:
         """Return whether the app is authenticated for this launch.
+
+        Args:
+            request: Incoming request carrying the session cookie.
 
         Returns:
             The session status with ``authenticated`` and ``username``.
         """
-        return {"authenticated": session.authenticated, "username": session.username}
+        authenticated = _has_session(session, request)
+        return {
+            "authenticated": authenticated,
+            "username": session.username if authenticated else "",
+        }
 
     @app.post("/api/login", response_model=contracts.LoginResult)
-    def post_login(body: contracts.LoginRequest) -> dict:
+    def post_login(body: contracts.LoginRequest, response: Response) -> dict:
         """Verify a credential against MagangHub and start a session.
 
         Args:
             body: The username and password submitted from the login form.
+            response: Response that receives the session cookie.
 
         Returns:
             The authenticated name and username.
@@ -133,18 +245,31 @@ def create_app() -> FastAPI:
             status_code=401,
         )
         session.authenticated = True
+        session.token = secrets.token_urlsafe(32)
         session.username = result["username"]
+        response.set_cookie(
+            SESSION_COOKIE,
+            session.token,
+            httponly=True,
+            path="/",
+            samesite="strict",
+        )
         return {"name": result["name"], "username": result["username"]}
 
     @app.delete("/api/session", response_model=contracts.SessionStatus)
-    def delete_session() -> dict:
+    def delete_session(response: Response) -> dict:
         """End the current session without removing the stored credential.
+
+        Args:
+            response: Response that clears the session cookie.
 
         Returns:
             The cleared session status.
         """
         session.authenticated = False
+        session.token = ""
         session.username = ""
+        response.delete_cookie(SESSION_COOKIE, path="/")
         return {"authenticated": False, "username": ""}
 
     protected = APIRouter(dependencies=[Depends(require_session)])
@@ -159,15 +284,20 @@ def create_app() -> FastAPI:
         return _engine_call("credential")
 
     @protected.delete("/api/credential", response_model=contracts.CredentialStatus)
-    def delete_credential() -> dict:
+    def delete_credential(response: Response) -> dict:
         """Remove the stored Siapkerja credential and end the session.
+
+        Args:
+            response: Response that clears the session cookie.
 
         Returns:
             The cleared credential status.
         """
         result = _engine_call("clear-credential")
         session.authenticated = False
+        session.token = ""
         session.username = ""
+        response.delete_cookie(SESSION_COOKIE, path="/")
         return result
 
     @protected.get("/api/telegram", response_model=contracts.TelegramConfig)
@@ -410,11 +540,17 @@ def create_app() -> FastAPI:
 
             Returns:
                 The requested file, or the SPA entry point.
+
+            Raises:
+                HTTPException: With status 404 when the SPA entry is missing.
             """
-            candidate = FRONTEND_DIST / path
-            if path and candidate.is_file():
+            candidate = _static_candidate(path)
+            if candidate is not None:
                 return FileResponse(candidate)
-            return FileResponse(FRONTEND_DIST / "index.html")
+            index = FRONTEND_DIST.resolve() / "index.html"
+            if not index.is_file():
+                raise HTTPException(status_code=404, detail="Halaman tidak ditemukan.")
+            return FileResponse(index)
 
     return app
 
