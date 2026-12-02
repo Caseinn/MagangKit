@@ -45,6 +45,10 @@ node_modules/
 *.tsbuildinfo
 frontend/dist/
 
+# Tauri
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
+
 # OS and editor cruft
 .DS_Store
 Thumbs.db

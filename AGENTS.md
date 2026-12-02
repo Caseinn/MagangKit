@@ -10,9 +10,12 @@ This file governs every agent working in this repository. It applies to the whol
 auto-absen/
 ├── backend/    Python engine, local Panel API, scheduler scripts, tests
 └── frontend/   React interface served by the Panel
+    └── src-tauri/   Tauri desktop shell that launches and supervises the engine
 ```
 
 The two halves are separate programs with separate toolchains. A change belongs to one half unless it deliberately crosses the boundary.
+
+`frontend/src-tauri/` is the desktop shell. It is Rust rather than React, launches the packaged `backend/` engine as a supervised child process, and opens a window on the API it serves. Treat it as its own concern: a change to the shell is a separate commit from a change to the React interface.
 
 ## Conventions
 
