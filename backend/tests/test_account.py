@@ -1,5 +1,7 @@
 """Tests for the account profile and workday rules."""
 
+import pytest
+
 import app.commands as commands
 from app.commands import _day_index, _is_off_day_name, is_off_day
 from tests.support import at_weekday, build_account, find_weekday
@@ -33,6 +35,16 @@ def test_account_parsing():
     assert account.longitude == "106.8"
     assert account.province_code == "31"
     assert account.active is True
+
+
+def test_account_coordinates_are_numbers():
+    assert build_account().coordinates() == (-6.2, 106.8)
+
+
+def test_account_coordinates_reject_missing_location():
+    account = build_account(internship_location_latitude=None)
+    with pytest.raises(ValueError, match="Koordinat lokasi magang"):
+        account.coordinates()
 
 
 def test_account_location_label_prefers_regency():

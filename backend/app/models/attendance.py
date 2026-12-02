@@ -121,6 +121,23 @@ class Account:
         """
         return self.regency_name or self.province_name or self.company
 
+    def coordinates(self) -> tuple[float, float]:
+        """Return the placement coordinates as numbers for the attendance payload.
+
+        The profile endpoint returns the coordinates as strings, while the
+        attendance endpoint rejects anything but numbers.
+
+        Returns:
+            Latitude and longitude as floats.
+
+        Raises:
+            ValueError: When the profile has no usable coordinates.
+        """
+        try:
+            return float(self.latitude), float(self.longitude)
+        except ValueError as exc:
+            raise ValueError("Koordinat lokasi magang tidak tersedia") from exc
+
 
 class AttendanceService:
     """Service for attendance and account operations."""
@@ -160,11 +177,12 @@ class AttendanceService:
         Returns:
             Payload that ``clock_in`` sends to the API.
         """
+        latitude, longitude = account.coordinates()
         return {
             "date": date,
             "status": "PRESENT",
-            "latitude": account.latitude,
-            "longitude": account.longitude,
+            "latitude": latitude,
+            "longitude": longitude,
             "location": account.location_label,
             "activity_log": texts["activity_log"],
             "lesson_learned": texts["lesson_learned"],
