@@ -1,7 +1,6 @@
 """Tests for time helpers."""
 
 import re
-from datetime import datetime
 
 from app.utils.time import date_str, today_str
 
@@ -20,26 +19,6 @@ def test_parse_time_invalid():
     assert parse_time("16:60") is None
     assert parse_time("abc") is None
     assert parse_time("1600") is None
-
-
-def test_minutes_until_returns_negative_after_time(monkeypatch):
-    import app.utils.time as timemod
-
-    monkeypatch.setattr(timemod, "now_wib", lambda: _at(8, 0))
-    assert timemod.minutes_until("07:00") == -60
-
-
-def test_minutes_until_returns_positive_before_time(monkeypatch):
-    import app.utils.time as timemod
-
-    monkeypatch.setattr(timemod, "now_wib", lambda: _at(8, 0))
-    assert timemod.minutes_until("09:30") == 90
-
-
-def _at(hour, minute):
-    from app.utils.time import WIB
-
-    return datetime(2026, 12, 1, hour, minute, tzinfo=WIB)
 
 
 def test_date_str_format():

@@ -51,20 +51,3 @@ def parse_time(value: str) -> tuple[int, int] | None:
     if 0 <= hour <= 23 and 0 <= minute <= 59:
         return hour, minute
     return None
-
-
-def minutes_until(moment: str) -> int:
-    """Return how many minutes remain until an ``HH:MM`` time today.
-
-    Args:
-        moment: Clock time in ``HH:MM`` format.
-
-    Returns:
-        Minutes remaining, or a negative number when the time has passed.
-    """
-    parsed = parse_time(moment)
-    if parsed is None:
-        return 0
-    now = now_wib()
-    target = now.replace(hour=parsed[0], minute=parsed[1], second=0, microsecond=0)
-    return int((target - now).total_seconds() // 60)
