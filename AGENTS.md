@@ -7,7 +7,7 @@ This file governs every agent working in this repository. It applies to the whol
 ## Repository Layout
 
 ```
-auto-absen/
+magangkit/
 ├── backend/    Python engine, local Panel API, scheduler scripts, tests
 └── frontend/   React interface served by the Panel
     └── src-tauri/   Tauri desktop shell that launches and supervises the engine

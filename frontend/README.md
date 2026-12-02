@@ -1,73 +1,69 @@
-# React + TypeScript + Vite
+# magangkit-frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React panel and the Tauri desktop shell for MagangKit. This is the technical
+reference for the frontend half. For what the product does, see the
+[root README](../README.md).
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Bun for install and scripts.
+- Rust and the MSVC build tools for the desktop shell (`frontend/src-tauri/`).
 
-## React Compiler
+## Layout
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```
+frontend/
+├── src/
+│   ├── pages/        route components; composition only, no logic
+│   ├── components/   presentational components; ui/ holds generated shadcn primitives
+│   ├── hooks/        data fetching, mutations, and stateful behavior
+│   ├── lib/          pure helpers: API client, formatting, parsing, cn()
+│   ├── schemas/      zod schemas
+│   └── types/        shared TypeScript types mirroring backend payloads
+└── src-tauri/        Rust shell that launches and supervises the engine
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Development
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Run scripts from the repository root; `--cwd` must follow `run`:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
 ```
+bun run --cwd=frontend dev
+```
+
+`vite` serves the panel and proxies `/api` to `http://127.0.0.1:8000`, so start the
+backend App API first (see [backend/README.md](../backend/README.md)).
+
+## Desktop shell
+
+`src-tauri/` launches the packaged `backend/` engine as a supervised child process,
+waits for its loopback port, and opens a window on the API it serves. Build the
+engine sidecar before building the shell:
+
+```
+bun run --cwd=frontend sidecar
+bun run --cwd=frontend desktop:build
+```
+
+The build signs updater artifacts, so it needs `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` set to your own key and password. Keep the
+real values out of the repo; use a placeholder in any example.
+
+The installer is written to `frontend/src-tauri/target/release/bundle/nsis/`.
+
+## Quality
+
+```
+bun run --cwd=frontend lint
+bun run --cwd=frontend format
+bun run --cwd=frontend format:check
+```
+
+`lint` runs ESLint with `--fix`; `format` runs Prettier with the Tailwind class-sorting
+plugin. Both also run in `pre-commit` via `backend/scripts/run_frontend_lint.py`.
+
+## Conventions
+
+File naming (`kebab-case`), layering, shadcn/Phosphor usage, and commit rules live in
+[AGENTS.md](../AGENTS.md). In short: keep pages thin, push logic into `lib/` or
+`hooks/`, import through the `@/` alias, and never hand-edit `src/components/ui/`.
