@@ -1,13 +1,14 @@
 ﻿import { useState } from 'react'
 
 import { logout } from '@/lib/api-client'
+import { endSession } from '@/lib/session-events'
 
 interface LogoutState {
   isLoggingOut: boolean
   signOut: () => Promise<void>
 }
 
-/** Ends the current app session and reloads into the login screen. */
+/** Ends the current app session and returns to the login screen. */
 export function useLogout(): LogoutState {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
@@ -16,7 +17,7 @@ export function useLogout(): LogoutState {
     try {
       await logout()
     } finally {
-      window.location.assign('/login')
+      endSession()
     }
   }
 

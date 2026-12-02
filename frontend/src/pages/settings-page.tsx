@@ -17,7 +17,7 @@ export function SettingsPage() {
   const reminder = useReminder()
   const { pendingId, send } = useTestReminder()
   const { isToggling, toggle } = useChannelToggle(reminder.replace)
-  const { clear, isClearing } = useClearCredential(() => window.location.reload())
+  const { clear, isClearing } = useClearCredential()
   const {
     clear: clearTelegram,
     isClearing: isClearingTelegram,
