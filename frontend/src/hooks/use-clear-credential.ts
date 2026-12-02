@@ -10,7 +10,7 @@ interface ClearCredentialState {
 /**
  * Removes the stored Siapkerja credential.
  *
- * A successful clear cannot restore the Panel on its own, so the caller decides
+ * A successful clear cannot restore the app on its own, so the caller decides
  * what happens next through ``onCleared``.
  */
 export function useClearCredential(onCleared?: () => void): ClearCredentialState {
