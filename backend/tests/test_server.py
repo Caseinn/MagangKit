@@ -109,6 +109,60 @@ def test_read_engine_error_maps_to_502(client, monkeypatch):
     assert response.status_code == 502
 
 
+def test_reminder_scheduler_passes_enabled(client, monkeypatch):
+    _login(client, monkeypatch)
+    seen = {}
+
+    def _call(action, payload=None):
+        seen["action"] = action
+        seen["payload"] = payload
+        return {"scheduler_state": "active"}
+
+    monkeypatch.setattr(server_main, "api_action", _call)
+    response = client.put("/api/reminder/scheduler", json={"enabled": True})
+    assert response.status_code == 200
+    assert response.json() == {"scheduler_state": "active"}
+    assert seen == {"action": "reminder-scheduler", "payload": {"enabled": True}}
+
+
+def test_reminder_channel_passes_toggle(client, monkeypatch):
+    _login(client, monkeypatch)
+    seen = {}
+    result = {
+        "channels": [
+            {
+                "configured": True,
+                "detail": "Nonaktif. Aktifkan untuk menerima pengingat.",
+                "enabled": False,
+                "id": "windows",
+                "label": "Notifikasi Windows",
+            }
+        ],
+        "last_run_at": None,
+        "last_run_sent": False,
+        "next_run_at": None,
+        "scheduler_last_result": None,
+        "scheduler_last_run_at": None,
+        "scheduler_next_run_at": None,
+        "scheduler_state": "missing",
+        "times": ["16:00"],
+    }
+
+    def _call(action, payload=None):
+        seen["action"] = action
+        seen["payload"] = payload
+        return result
+
+    monkeypatch.setattr(server_main, "api_action", _call)
+    response = client.put("/api/reminder/channel", json={"channel_id": "windows", "enabled": False})
+    assert response.status_code == 200
+    assert response.json()["channels"][0]["enabled"] is False
+    assert seen == {
+        "action": "set-channel",
+        "payload": {"channel_id": "windows", "enabled": False},
+    }
+
+
 def test_test_reminder_passes_channel_id(client, monkeypatch):
     _login(client, monkeypatch)
     seen = {}

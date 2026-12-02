@@ -13,6 +13,20 @@ def no_scheduler(monkeypatch):
     monkeypatch.setattr(actions.scheduler, "scheduler_state", lambda registered=None: "missing")
     monkeypatch.setattr(actions.scheduler, "register_attendance", lambda value: None)
     monkeypatch.setattr(actions.scheduler, "remove_attendance", lambda: None)
+    monkeypatch.setattr(actions.scheduler, "reminders_registered", lambda times: False)
+    monkeypatch.setattr(actions.scheduler, "register_reminders", lambda times, previous=None: None)
+    monkeypatch.setattr(actions.scheduler, "remove_reminders", lambda times: None)
+    monkeypatch.setattr(actions.scheduler, "reminder_state", lambda times: "missing")
+    monkeypatch.setattr(
+        actions.scheduler,
+        "attendance_info",
+        lambda: {"last_result": None, "last_run_at": None, "next_run_at": None},
+    )
+    monkeypatch.setattr(
+        actions.scheduler,
+        "reminder_info",
+        lambda times: {"last_result": None, "last_run_at": None, "next_run_at": None},
+    )
 
 
 def test_credential_payload_reports_stored_username(monkeypatch):
@@ -201,6 +215,37 @@ def test_test_reminder_windows_shows_toast(monkeypatch):
 def test_test_reminder_windows_reports_failure(monkeypatch):
     monkeypatch.setattr(actions.toast, "show", lambda title, message: False)
     assert actions.test_reminder("windows")["sent"] is False
+
+
+def test_set_reminder_times_reconciles_when_enabled(monkeypatch):
+    state.set_reminder_times(["08:00"])
+    calls = []
+    monkeypatch.setattr(actions.scheduler, "reminders_registered", lambda times: True)
+    monkeypatch.setattr(
+        actions.scheduler,
+        "register_reminders",
+        lambda times, previous=None: calls.append((times, previous)),
+    )
+    actions.set_reminder_times(["09:00"])
+    assert calls == [(["09:00"], ["08:00"])]
+
+
+def test_set_reminder_scheduler_enables_tasks(monkeypatch):
+    state.set_reminder_times(["08:00", "12:00"])
+    calls = []
+    monkeypatch.setattr(actions.scheduler, "register_reminders", lambda times: calls.append(times))
+    monkeypatch.setattr(actions.scheduler, "reminder_state", lambda times: "active")
+    assert actions.set_reminder_scheduler(True) == {"scheduler_state": "active"}
+    assert calls == [["08:00", "12:00"]]
+
+
+def test_set_reminder_scheduler_disables_tasks(monkeypatch):
+    state.set_reminder_times(["08:00"])
+    calls = []
+    monkeypatch.setattr(actions.scheduler, "remove_reminders", lambda times: calls.append(times))
+    monkeypatch.setattr(actions.scheduler, "reminder_state", lambda times: "missing")
+    assert actions.set_reminder_scheduler(False) == {"scheduler_state": "missing"}
+    assert calls == [["08:00"]]
 
 
 def test_submit_manual_rejects_missing_fields():

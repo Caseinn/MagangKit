@@ -310,6 +310,9 @@ class AbsenAutomationResponse(BaseModel):
     last_run_at: str | None
     last_run_status: LastRunStatus
     next_run_at: str | None
+    scheduler_last_run_at: str | None
+    scheduler_last_result: int | None
+    scheduler_next_run_at: str | None
     scheduler_state: SchedulerState
     today: DailyActivity
 
@@ -345,6 +348,9 @@ class ReminderResponse(BaseModel):
     last_run_at: str | None
     last_run_sent: bool
     next_run_at: str | None
+    scheduler_last_run_at: str | None
+    scheduler_last_result: int | None
+    scheduler_next_run_at: str | None
     scheduler_state: SchedulerState
     times: list[str]
 

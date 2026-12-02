@@ -5,11 +5,13 @@ registered in the current user's session rather than system-wide. All calls
 shell out to ``schtasks`` so no third-party dependency is required.
 """
 
+import json
 import subprocess
 
 from app.config import PROJECT_DIR
 
 ATTENDANCE_TASK = "AutoAbsenAttendance"
+REMINDER_TASK_PREFIX = "AutoAbsenReminder"
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess:
@@ -130,3 +132,150 @@ def scheduler_state(registered: bool | None = None) -> str:
     """
     active = attendance_registered() if registered is None else registered
     return "active" if active else "missing"
+
+
+def _reminder_task(time: str) -> str:
+    """Return the task name for one reminder time.
+
+    Args:
+        time: Clock time in ``HH:MM`` format.
+
+    Returns:
+        A stable task name that includes the time.
+    """
+    return f"{REMINDER_TASK_PREFIX}-{time.replace(':', '')}"
+
+
+def register_reminders(times: list[str], previous: list[str] | None = None) -> None:
+    """Register one daily task per reminder time.
+
+    Args:
+        times: Reminder times in ``HH:MM`` format.
+        previous: The times registered before this update. Tasks for times that
+            are gone are removed so the OS schedule matches the app.
+
+    Raises:
+        OSError: When a task cannot be registered.
+    """
+    for time in previous or []:
+        if time not in times:
+            _remove(_reminder_task(time))
+    for time in times:
+        _register(_reminder_task(time), "remind", time)
+
+
+def remove_reminders(times: list[str]) -> None:
+    """Remove the task registered for each reminder time.
+
+    Args:
+        times: Reminder times in ``HH:MM`` format.
+    """
+    for time in times:
+        _remove(_reminder_task(time))
+
+
+def reminders_registered(times: list[str]) -> bool:
+    """Report whether any reminder task is registered.
+
+    Args:
+        times: Reminder times in ``HH:MM`` format.
+
+    Returns:
+        ``True`` when at least one task exists, so a times update should
+        reconcile the OS schedule.
+    """
+    return any(_query(_reminder_task(time)) for time in times)
+
+
+def reminder_state(times: list[str]) -> str:
+    """Return the scheduler state for the reminder tasks.
+
+    Args:
+        times: Reminder times in ``HH:MM`` format.
+
+    Returns:
+        ``"active"`` when every time has a task, ``"drift"`` when only some do,
+        and ``"missing"`` when none do.
+    """
+    if not times:
+        return "missing"
+    registered = [_query(_reminder_task(time)) for time in times]
+    if all(registered):
+        return "active"
+    return "drift" if any(registered) else "missing"
+
+
+def _task_infos(names: list[str]) -> dict[str, dict]:
+    """Return the OS run metadata for scheduled tasks.
+
+    Windows stores the last run time, the last exit code, and the next run time.
+    The exit code is what separates "the task fired" from "the task fired and
+    succeeded", which the app cannot learn from its own run history alone.
+
+    Args:
+        names: Task names to read.
+
+    Returns:
+        A mapping of task name to ``last_run_at``, ``last_result``, and
+        ``next_run_at``. Tasks that cannot be read are omitted.
+    """
+    if not names:
+        return {}
+    quoted = ", ".join(f"'{name}'" for name in names)
+    script = (
+        f"$out = foreach ($n in @({quoted})) {{ "
+        "$i = Get-ScheduledTaskInfo -TaskName $n -ErrorAction SilentlyContinue; "
+        "if ($i) { [pscustomobject]@{ "
+        "name = $n; "
+        "last_run_at = if ($i.LastRunTime.Year -lt 1900) { $null } "
+        "else { $i.LastRunTime.ToString('o') }; "
+        "last_result = [int]$i.LastTaskResult; "
+        "next_run_at = if ($i.NextRunTime) { $i.NextRunTime.ToString('o') } else { $null } "
+        "} } }; "
+        "$out | ConvertTo-Json -Compress"
+    )
+    result = _run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script])
+    if result.returncode != 0 or not result.stdout.strip():
+        return {}
+    try:
+        data = json.loads(result.stdout)
+    except (json.JSONDecodeError, TypeError):
+        return {}
+    if isinstance(data, dict):
+        data = [data]
+    return {item["name"]: item for item in data if isinstance(item, dict) and "name" in item}
+
+
+def attendance_info() -> dict:
+    """Return the attendance task's OS run metadata.
+
+    Returns:
+        The last run time, the last exit code, and the next run time. Unknown
+        values are None.
+    """
+    info = _task_infos([ATTENDANCE_TASK]).get(ATTENDANCE_TASK, {})
+    return {
+        "last_run_at": info.get("last_run_at"),
+        "last_result": info.get("last_result"),
+        "next_run_at": info.get("next_run_at"),
+    }
+
+
+def reminder_info(times: list[str]) -> dict:
+    """Return aggregate OS run metadata for the reminder tasks.
+
+    Args:
+        times: Reminder times in ``HH:MM`` format.
+
+    Returns:
+        The most recent last run and its exit code, plus the soonest next run
+        across the reminder tasks.
+    """
+    infos = list(_task_infos([_reminder_task(time) for time in times]).values())
+    latest = max(infos, key=lambda info: info.get("last_run_at") or "", default=None)
+    next_runs = [info["next_run_at"] for info in infos if info.get("next_run_at")]
+    return {
+        "last_run_at": latest.get("last_run_at") if latest else None,
+        "last_result": latest.get("last_result") if latest else None,
+        "next_run_at": min(next_runs) if next_runs else None,
+    }

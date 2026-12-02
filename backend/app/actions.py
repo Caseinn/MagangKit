@@ -111,6 +111,7 @@ def automation_payload() -> dict:
     last = state.get_attendance_run()
     clock_in = state.get_clock_in_time()
     registered = scheduler.attendance_registered()
+    info = scheduler.attendance_info()
     issues = [issue for issue in readiness_issues() if issue["key"] not in REMINDER_ISSUE_KEYS]
     return {
         "clock_in_time": clock_in,
@@ -119,6 +120,9 @@ def automation_payload() -> dict:
         "last_run_at": last["at"],
         "last_run_status": last["status"],
         "next_run_at": _next_run_at(clock_in),
+        "scheduler_last_run_at": info["last_run_at"],
+        "scheduler_last_result": info["last_result"],
+        "scheduler_next_run_at": info["next_run_at"],
         "scheduler_state": scheduler.scheduler_state(registered),
         "today": _today_activity(AttendanceService()),
     }
@@ -134,6 +138,7 @@ def reminder_payload() -> dict:
     channels = state.get_channels()
     times = sorted(state.get_reminder_times())
     last = state.get_reminder_run()
+    info = scheduler.reminder_info(times)
     next_at = _next_run_at(times[0]) if times else None
     telegram_ready = _telegram_configured(telegram)
     windows_ready = toast.available()
@@ -167,7 +172,10 @@ def reminder_payload() -> dict:
         "last_run_at": last["at"],
         "last_run_sent": last["status"] == "sent",
         "next_run_at": next_at,
-        "scheduler_state": scheduler.scheduler_state(),
+        "scheduler_last_run_at": info["last_run_at"],
+        "scheduler_last_result": info["last_result"],
+        "scheduler_next_run_at": info["next_run_at"],
+        "scheduler_state": scheduler.reminder_state(times),
         "times": times,
     }
 
@@ -360,7 +368,12 @@ def set_reminder_times(values: list[str]) -> dict:
             unique.append(_require_time(value, "Jam pengingat"))
     if not unique:
         raise ValueError("Minimal satu jam pengingat")
-    state.set_reminder_times(sorted(unique))
+    ordered = sorted(unique)
+    previous = state.get_reminder_times()
+    enabled = scheduler.reminders_registered(previous)
+    state.set_reminder_times(ordered)
+    if enabled:
+        scheduler.register_reminders(ordered, previous=previous)
     return reminder_payload()
 
 
@@ -390,6 +403,26 @@ def scheduler_status() -> dict:
         The scheduler state, read from the operating system directly.
     """
     return {"scheduler_state": scheduler.scheduler_state()}
+
+
+def set_reminder_scheduler(enabled: bool) -> dict:
+    """Register or remove the reminder tasks, then report the state.
+
+    Args:
+        enabled: Whether the reminder tasks should be registered.
+
+    Returns:
+        The resulting scheduler state.
+
+    Raises:
+        OSError: When the scheduler cannot be updated while enabling.
+    """
+    times = state.get_reminder_times()
+    if enabled:
+        scheduler.register_reminders(times)
+    else:
+        scheduler.remove_reminders(times)
+    return {"scheduler_state": scheduler.reminder_state(times)}
 
 
 def _record_attendance_run(texts: dict) -> dict:
@@ -515,6 +548,8 @@ def dispatch(action: str, payload: dict) -> dict:
         return set_scheduler(bool(payload.get("enabled", False)))
     if action == "scheduler-status":
         return scheduler_status()
+    if action == "reminder-scheduler":
+        return set_reminder_scheduler(bool(payload.get("enabled", False)))
     if action == "set-channel":
         return set_channel(
             str(payload.get("channel_id", "")),
