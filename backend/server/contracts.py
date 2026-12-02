@@ -311,7 +311,6 @@ class AbsenAutomationResponse(BaseModel):
     last_run_status: LastRunStatus
     next_run_at: str | None
     scheduler_state: SchedulerState
-    telegram_configured: bool
     today: DailyActivity
 
 
@@ -334,9 +333,9 @@ class ReminderChannel(BaseModel):
 
     configured: bool
     detail: str
+    enabled: bool
     id: ReminderChannelId
     label: str
-    testable: bool
 
 
 class ReminderResponse(BaseModel):
@@ -354,6 +353,13 @@ class ReminderTimesUpdate(BaseModel):
     """A new list of reminder times."""
 
     times: list[str]
+
+
+class ReminderChannelUpdate(BaseModel):
+    """A request to enable or disable one reminder channel."""
+
+    channel_id: ReminderChannelId
+    enabled: bool
 
 
 class TestReminderInput(BaseModel):

@@ -1,11 +1,32 @@
 """Pytest fixtures shared by the test suite."""
 
+import types
+
 import pytest
 
 import app.commands as commands
+import app.state as state
+import app.utils.toast as toast
 from app.models.holiday import Holiday
 from app.utils.time import today_str
 from tests.support import StaticHolidays, at_weekday, build_account, national_holiday
+
+
+@pytest.fixture(autouse=True)
+def temp_state(monkeypatch, tmp_path):
+    """Point persisted app state at a temporary file for every test."""
+    monkeypatch.setattr(state, "STATE_FILE", tmp_path / "app-state.json")
+
+
+@pytest.fixture(autouse=True)
+def no_toast(monkeypatch):
+    """Keep tests from spawning PowerShell to show a toast."""
+    monkeypatch.setattr(toast, "_registered", True)
+    monkeypatch.setattr(
+        toast,
+        "_run",
+        lambda args, env: types.SimpleNamespace(returncode=0, stderr=""),
+    )
 
 
 @pytest.fixture(autouse=True)

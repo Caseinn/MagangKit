@@ -7,12 +7,6 @@ import app.state as state
 
 
 @pytest.fixture(autouse=True)
-def temp_state(monkeypatch, tmp_path):
-    """Point app state at a temporary file for every test."""
-    monkeypatch.setattr(state, "STATE_FILE", tmp_path / "app-state.json")
-
-
-@pytest.fixture(autouse=True)
 def no_scheduler(monkeypatch):
     """Keep tests away from the real Windows task scheduler."""
     monkeypatch.setattr(actions.scheduler, "attendance_registered", lambda: False)
@@ -24,6 +18,40 @@ def no_scheduler(monkeypatch):
 def test_credential_payload_reports_stored_username(monkeypatch):
     monkeypatch.setattr(actions, "get_username", lambda: "peserta")
     assert actions.credential_payload() == {"configured": True, "username": "peserta"}
+
+
+def test_reminder_channels_start_enabled():
+    payload = actions.reminder_payload()
+    enabled = {channel["id"]: channel["enabled"] for channel in payload["channels"]}
+    assert enabled == {"telegram": True, "windows": True}
+
+
+def test_set_channel_persists_the_toggle():
+    payload = actions.set_channel("windows", False)
+    channel = next(item for item in payload["channels"] if item["id"] == "windows")
+    assert channel["enabled"] is False
+    assert state.get_channels()["windows"] is False
+
+
+def test_set_channel_rejects_unknown_channel():
+    with pytest.raises(ValueError):
+        actions.set_channel("email", True)
+
+
+def test_automation_payload_excludes_reminder_issues(monkeypatch):
+    monkeypatch.setattr(
+        actions,
+        "readiness_issues",
+        lambda: [
+            {"key": "credentials", "message": "Kredensial kosong"},
+            {"key": "telegram", "message": "Telegram belum diatur"},
+            {"key": "reminder_times", "message": "Jam pengingat salah"},
+        ],
+    )
+    monkeypatch.setattr(actions.AttendanceService, "me", lambda self: object())
+    monkeypatch.setattr(actions, "skip_reason", lambda account: None)
+    payload = actions.automation_payload()
+    assert [issue["key"] for issue in payload["issues"]] == ["credentials"]
 
 
 def test_login_rejects_empty_username():
@@ -117,10 +145,49 @@ def test_scheduler_status_reads_state(monkeypatch):
 
 def test_run_absen_now_records_sent(monkeypatch):
     monkeypatch.setattr(actions, "AttendanceService", lambda: object())
-    monkeypatch.setattr(actions, "cmd_absen", lambda svc, texts=None: 0)
+
+    def _cmd(svc, texts=None):
+        state.set_attendance_run("2026-01-01T16:00:00+07:00", "sent")
+        return 0
+
+    monkeypatch.setattr(actions, "cmd_absen", _cmd)
     result = actions.run_absen_now()
     assert result["sent"] is True
-    assert state.get_last_run()["status"] == "sent"
+    assert result["message"] == "Absen hari ini terkirim"
+
+
+def test_reminder_payload_uses_reminder_run(monkeypatch):
+    state.set_attendance_run("2026-01-01T00:00:00+07:00", "sent")
+    state.set_reminder_run("2026-01-02T00:00:00+07:00", "skipped")
+    payload = actions.reminder_payload()
+    assert payload["last_run_at"] == "2026-01-02T00:00:00+07:00"
+    assert payload["last_run_sent"] is False
+
+
+def test_reminder_channels_follow_toast_availability(monkeypatch):
+    monkeypatch.setattr(actions.toast, "available", lambda: False)
+    payload = actions.reminder_payload()
+    windows = next(channel for channel in payload["channels"] if channel["id"] == "windows")
+    assert windows["configured"] is False
+
+
+def test_test_reminder_windows_shows_toast(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        actions.toast,
+        "show",
+        lambda title, message: calls.append((title, message)) or True,
+    )
+    result = actions.test_reminder("windows")
+    assert result == {"message": "Notifikasi tes Windows berhasil ditampilkan", "sent": True}
+    assert calls[0][0] == "Auto Absen"
+    assert "Saluran notifikasi siap digunakan." in calls[0][1]
+    assert calls[0][1].endswith("WIB.")
+
+
+def test_test_reminder_windows_reports_failure(monkeypatch):
+    monkeypatch.setattr(actions.toast, "show", lambda title, message: False)
+    assert actions.test_reminder("windows")["sent"] is False
 
 
 def test_submit_manual_rejects_missing_fields():

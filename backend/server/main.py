@@ -254,6 +254,18 @@ def create_app() -> FastAPI:
         """
         return _engine_call("set-reminder-times", body.model_dump())
 
+    @protected.put("/api/reminder/channel", response_model=contracts.ReminderResponse)
+    def put_reminder_channel(body: contracts.ReminderChannelUpdate) -> dict:
+        """Enable or disable one reminder channel.
+
+        Args:
+            body: The channel to update and whether it should be enabled.
+
+        Returns:
+            The refreshed reminder payload.
+        """
+        return _engine_call("set-channel", body.model_dump())
+
     @protected.post("/api/reminder/test", response_model=contracts.TestReminderResult)
     def post_test_reminder(body: contracts.TestReminderInput) -> dict:
         """Send a test reminder through one channel.

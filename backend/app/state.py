@@ -33,6 +33,7 @@ def _defaults() -> dict:
             "bot_token": settings.telegram_bot_token,
             "chat_id": settings.telegram_chat_id,
         },
+        "channels": {"telegram": True, "windows": True},
         "last_run": {"at": None, "status": "never"},
     }
 
@@ -122,6 +123,42 @@ def get_telegram() -> dict:
         Telegram settings with ``bot_token`` and ``chat_id``.
     """
     return dict(_read()["telegram"])
+
+
+def get_channels() -> dict[str, bool]:
+    """Return whether each notification channel is enabled.
+
+    Returns:
+        Channel state keyed by ``telegram`` and ``windows``. A channel missing
+        from an older state file defaults to enabled.
+    """
+    channels = {"telegram": True, "windows": True}
+    stored = _read().get("channels")
+    if isinstance(stored, dict):
+        for name in channels:
+            if name in stored:
+                channels[name] = bool(stored[name])
+    return channels
+
+
+def set_channel(channel_id: str, enabled: bool) -> None:
+    """Persist whether one notification channel is enabled.
+
+    Args:
+        channel_id: Channel to update, ``telegram`` or ``windows``.
+        enabled: Whether reminders may use the channel.
+
+    Raises:
+        ValueError: When the channel id is unknown.
+        OSError: When the state cannot be written.
+    """
+    channels = get_channels()
+    if channel_id not in channels:
+        raise ValueError(f"Saluran notifikasi tidak dikenal: {channel_id}")
+    channels[channel_id] = enabled
+    state = _read()
+    state["channels"] = channels
+    _write(state)
 
 
 def set_clock_in_time(value: str) -> None:

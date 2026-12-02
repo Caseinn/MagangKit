@@ -13,8 +13,11 @@ from app.auth.credentials import clear_credentials, get_username, store_credenti
 from app.auth.sso import clear_token_cache
 from app.commands import cmd_absen, manual_texts_missing, readiness_issues, skip_reason
 from app.models.attendance import AttendanceService
+from app.utils import toast
 from app.utils.telegram import notify
 from app.utils.time import now_wib, parse_time, today_str
+
+REMINDER_ISSUE_KEYS = {"reminder_times", "telegram"}
 
 
 def _require_time(value: str, label: str) -> str:
@@ -103,20 +106,12 @@ def automation_payload() -> dict:
 
     Returns:
         Clock-in time, daily log defaults, readiness issues, last/next run, the
-        scheduler state, whether Telegram is configured, and today's state.
+        scheduler state, and today's state.
     """
     last = state.get_last_run()
     clock_in = state.get_clock_in_time()
-    telegram = state.get_telegram()
     registered = scheduler.attendance_registered()
-    issues = readiness_issues()
-    if not registered:
-        issues.append(
-            {
-                "key": "scheduler",
-                "message": "Absen otomatis belum terjadwal di sistem",
-            }
-        )
+    issues = [issue for issue in readiness_issues() if issue["key"] not in REMINDER_ISSUE_KEYS]
     return {
         "clock_in_time": clock_in,
         "daily_log": state.get_daily_log(),
@@ -125,7 +120,6 @@ def automation_payload() -> dict:
         "last_run_status": last["status"],
         "next_run_at": _next_run_at(clock_in),
         "scheduler_state": scheduler.scheduler_state(registered),
-        "telegram_configured": _telegram_configured(telegram),
         "today": _today_activity(AttendanceService()),
     }
 
@@ -137,24 +131,37 @@ def reminder_payload() -> dict:
         Reminder channels, last/next run, scheduler state, and reminder times.
     """
     telegram = state.get_telegram()
+    channels = state.get_channels()
     times = sorted(state.get_reminder_times())
     last = state.get_last_run()
     next_at = _next_run_at(times[0]) if times else None
+    telegram_ready = _telegram_configured(telegram)
+    windows_ready = toast.available()
     return {
         "channels": [
             {
-                "configured": _telegram_configured(telegram),
-                "detail": "Bot token dan chat id diisi di Pengaturan.",
+                "configured": telegram_ready,
+                "detail": _channel_detail(
+                    telegram_ready,
+                    channels["telegram"],
+                    "Pengingat dan hasil absen dikirim lewat bot ini.",
+                    "Token bot dan Chat ID diisi di Pengaturan.",
+                ),
+                "enabled": channels["telegram"],
                 "id": "telegram",
                 "label": "Telegram",
-                "testable": True,
             },
             {
-                "configured": True,
-                "detail": "Pengingat tampil sebagai notifikasi Windows di perangkat ini.",
+                "configured": windows_ready,
+                "detail": _channel_detail(
+                    windows_ready,
+                    channels["windows"],
+                    "Pengingat tampil saat Anda login ke perangkat ini.",
+                    "Notifikasi Windows tidak tersedia di perangkat ini.",
+                ),
+                "enabled": channels["windows"],
                 "id": "windows",
                 "label": "Notifikasi Windows",
-                "testable": True,
             },
         ],
         "last_run_at": last["at"],
@@ -163,6 +170,42 @@ def reminder_payload() -> dict:
         "scheduler_state": scheduler.scheduler_state(),
         "times": times,
     }
+
+
+def _channel_detail(ready: bool, enabled: bool, ready_text: str, missing_text: str) -> str:
+    """Describe one notification channel for the reminder screen.
+
+    Args:
+        ready: Whether the channel is configured and usable.
+        enabled: Whether the user turned the channel on.
+        ready_text: Detail shown when the channel is ready and enabled.
+        missing_text: Detail shown while the channel is not configured.
+
+    Returns:
+        The detail line that matches the channel state.
+    """
+    if not ready:
+        return missing_text
+    if not enabled:
+        return "Nonaktif. Aktifkan untuk menerima pengingat."
+    return ready_text
+
+
+def set_channel(channel_id: str, enabled: bool) -> dict:
+    """Enable or disable one notification channel.
+
+    Args:
+        channel_id: Channel to update, ``telegram`` or ``windows``.
+        enabled: Whether reminders may use the channel.
+
+    Returns:
+        The refreshed reminder payload.
+
+    Raises:
+        ValueError: When the channel id is unknown.
+    """
+    state.set_channel(channel_id, enabled)
+    return reminder_payload()
 
 
 def credential_payload() -> dict:
@@ -250,7 +293,7 @@ def save_telegram(bot_token: str, chat_id: str) -> dict:
     if not token:
         raise ValueError("Token bot Telegram wajib diisi")
     if not chat:
-        raise ValueError("Chat id Telegram wajib diisi")
+        raise ValueError("Chat ID Telegram wajib diisi")
     state.set_telegram(token, chat)
     return telegram_payload()
 
@@ -404,13 +447,20 @@ def test_reminder(channel_id: str) -> dict:
         The result with ``message`` and ``sent``.
     """
     telegram = state.get_telegram()
+    stamp = now_wib().strftime("%H:%M")
+    body = (
+        "Saluran notifikasi siap digunakan.\n"
+        f"Pesan tes dikirim dari halaman Pengaturan pukul {stamp} WIB."
+    )
     if channel_id == "telegram":
         if not _telegram_configured(telegram):
             return {"message": "Notifikasi Telegram belum dikonfigurasi", "sent": False}
-        notify("Pesan tes dari Auto Absen.")
-        return {"message": "Pesan tes terkirim lewat Telegram", "sent": True}
+        notify(f"Auto Absen\n\n{body}")
+        return {"message": "Pesan tes Telegram berhasil dikirim", "sent": True}
     if channel_id == "windows":
-        return {"message": "Notifikasi Windows aktif di perangkat ini", "sent": True}
+        if toast.show("Auto Absen", body):
+            return {"message": "Notifikasi tes Windows berhasil ditampilkan", "sent": True}
+        return {"message": "Notifikasi Windows gagal ditampilkan", "sent": False}
     return {"message": "Saluran notifikasi tidak dikenal", "sent": False}
 
 
@@ -460,6 +510,11 @@ def dispatch(action: str, payload: dict) -> dict:
         return set_scheduler(bool(payload.get("enabled", False)))
     if action == "scheduler-status":
         return scheduler_status()
+    if action == "set-channel":
+        return set_channel(
+            str(payload.get("channel_id", "")),
+            bool(payload.get("enabled", True)),
+        )
     if action == "run-absen":
         return run_absen_now()
     if action == "submit-manual":

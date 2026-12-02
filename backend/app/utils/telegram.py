@@ -1,9 +1,11 @@
-"""Telegram notification helper."""
+"""Telegram and desktop notification helpers."""
 
 import requests
 
+from app import state
 from app.api.client import TIMEOUT
 from app.config import settings
+from app.utils import toast
 from app.utils.log import log
 
 
@@ -31,10 +33,32 @@ def notify(text: str) -> None:
 
 
 def log_notify(text: str) -> None:
-    """Log a message and send it as a Telegram notification.
+    """Log a message and push it to the enabled notification channels.
 
     Args:
-        text: Message text to log and send.
+        text: Message text to log and send. Telegram and the desktop toast are
+            skipped when the user turned that channel off. The leading log tag
+            stays in the log file but is dropped from the notification so the
+            message reads as plain copy.
     """
     log(text)
-    notify(text)
+    display = _display_text(text)
+    channels = state.get_channels()
+    if channels["telegram"]:
+        notify(display)
+    if channels["windows"]:
+        toast.show("Auto Absen", display)
+
+
+def _display_text(text: str) -> str:
+    """Strip a leading ``[TAG]`` log marker from a notification message.
+
+    Args:
+        text: Log line such as ``[OK] Absen terkirim``.
+
+    Returns:
+        The message without the marker, or the original text when it has none.
+    """
+    if text.startswith("[") and "] " in text:
+        return text.split("] ", 1)[1]
+    return text
