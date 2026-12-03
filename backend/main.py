@@ -287,20 +287,28 @@ def _worker_response(request: dict, svc: AttendanceService) -> dict:
         return {"ok": False, "error": user_error_text(exc)}
 
 
-def _worker_stdout():
-    """Return the stream worker replies are written to.
+def _worker_stream(current, fd: int, mode: str, buffering: int = -1):
+    """Return a worker protocol stream that is safe to use.
 
-    A windowed frozen build has no console and therefore no ``sys.stdout``, but
-    the parent process still gives the worker a stdout pipe. Falling back to the
-    pipe handle keeps the protocol working there.
+    A windowed frozen build has no console, so ``sys.stdin`` and ``sys.stdout``
+    may be missing even though the parent process gives the worker pipes. Falling
+    back to the pipe descriptor keeps the protocol working there.
+
+    Args:
+        current: The interpreter stream, or ``None`` in a windowed build.
+        fd: Standard descriptor the parent connected to the worker.
+        mode: ``"r"`` for requests or ``"w"`` for replies.
+        buffering: Buffering mode passed to ``os.fdopen``.
 
     Returns:
-        A writable text stream.
+        A text stream, or ``None`` when the descriptor is unavailable.
     """
-    if sys.stdout is not None:
-        return sys.stdout
-    sys.stdout = os.fdopen(1, "w", encoding="utf-8", buffering=1)
-    return sys.stdout
+    if current is not None:
+        return current
+    try:
+        return os.fdopen(fd, mode, encoding="utf-8", buffering=buffering)
+    except OSError:
+        return None
 
 
 def _run_worker() -> None:
@@ -309,21 +317,31 @@ def _run_worker() -> None:
     The process stays alive so interpreter startup, imports, and the SSO login
     are paid once per app session instead of once per request. Each line is one
     request; each response is one line on stdout.
+
+    The standard streams of a windowed frozen build are unreliable, so a broken
+    pipe is treated as the parent ending the session instead of propagating an
+    unhandled exception into the bootloader's error dialog.
     """
     svc = AttendanceService()
-    real_stdout = _worker_stdout()
-    for line in sys.stdin:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            request = json.loads(line)
-        except json.JSONDecodeError as exc:
-            response = {"ok": False, "error": f"Permintaan bukan JSON: {exc}"}
-        else:
-            response = _worker_response(request, svc)
-        real_stdout.write(json.dumps(response, ensure_ascii=False, default=str) + "\n")
-        real_stdout.flush()
+    real_stdin = _worker_stream(sys.stdin, 0, "r")
+    real_stdout = _worker_stream(sys.stdout, 1, "w", buffering=1)
+    if real_stdin is None or real_stdout is None:
+        return
+    try:
+        for line in real_stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                request = json.loads(line)
+            except json.JSONDecodeError as exc:
+                response = {"ok": False, "error": f"Permintaan bukan JSON: {exc}"}
+            else:
+                response = _worker_response(request, svc)
+            real_stdout.write(json.dumps(response, ensure_ascii=False, default=str) + "\n")
+            real_stdout.flush()
+    except OSError:
+        return
 
 
 def main() -> None:

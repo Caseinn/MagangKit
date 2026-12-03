@@ -63,3 +63,56 @@ def test_worker_rejects_unknown_kind():
     response = main._worker_response({"kind": "other", "action": "x"}, _FakeService())
 
     assert response["ok"] is False
+
+
+def test_worker_stream_opens_pipe_when_missing(monkeypatch):
+    sentinel = object()
+    calls: list[tuple[int, str]] = []
+
+    def _fdopen(fd, mode, **kwargs):
+        calls.append((fd, mode))
+        return sentinel
+
+    monkeypatch.setattr(main.os, "fdopen", _fdopen)
+
+    assert main._worker_stream(None, 0, "r") is sentinel
+    assert calls == [(0, "r")]
+
+
+def test_worker_stream_keeps_current_stream(monkeypatch):
+    sentinel = object()
+
+    def _fdopen(fd, mode, **kwargs):
+        raise AssertionError("should not reopen an available stream")
+
+    monkeypatch.setattr(main.os, "fdopen", _fdopen)
+
+    assert main._worker_stream(sentinel, 0, "r") is sentinel
+
+
+def test_worker_stream_returns_none_when_pipe_unavailable(monkeypatch):
+    def _fdopen(fd, mode, **kwargs):
+        raise OSError(22, "Invalid argument")
+
+    monkeypatch.setattr(main.os, "fdopen", _fdopen)
+
+    assert main._worker_stream(None, 0, "r") is None
+
+
+def test_run_worker_ignores_broken_pipe(monkeypatch):
+    class _BrokenStdin:
+        def __iter__(self):
+            raise OSError(22, "Invalid argument")
+
+    class _BrokenStdout:
+        def write(self, text):
+            raise OSError(22, "Invalid argument")
+
+        def flush(self):
+            raise OSError(22, "Invalid argument")
+
+    monkeypatch.setattr(main, "AttendanceService", lambda: _FakeService())
+    monkeypatch.setattr(main.sys, "stdin", _BrokenStdin())
+    monkeypatch.setattr(main.sys, "stdout", _BrokenStdout())
+
+    main._run_worker()
