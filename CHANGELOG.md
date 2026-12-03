@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2 - 2026-12-03
+
+### English
+
+- The app no longer shows an error on some laptops when it starts.
+
+### Bahasa Indonesia
+
+- Aplikasi tidak lagi menampilkan error di sebagian laptop saat dijalankan.
+
 ## 1.0.1 - 2026-12-03
 
 ### English
