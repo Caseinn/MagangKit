@@ -181,7 +181,7 @@ def create_app() -> FastAPI:
     """
     app = FastAPI(
         title="MagangKit",
-        version="1.0.0",
+        version="1.0.1",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
