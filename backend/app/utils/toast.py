@@ -28,7 +28,62 @@ _APP_IDS = (
     r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe",
 )
 
-_REGISTER_SCRIPT = "\n".join(
+_AUMID_SCRIPT_LINES = [
+    "Add-Type -TypeDefinition @'",
+    "using System;",
+    "using System.Runtime.InteropServices;",
+    "",
+    "public static class AumidLink",
+    "{",
+    "    [StructLayout(LayoutKind.Sequential, Pack = 4)]",
+    "    private struct PropertyKey { public Guid fmtid; public int pid; }",
+    "",
+    "    [StructLayout(LayoutKind.Explicit)]",
+    "    private struct PropVariant",
+    "    {",
+    "        [FieldOffset(0)] public ushort vt;",
+    "        [FieldOffset(8)] public IntPtr pointer;",
+    "    }",
+    "",
+    '    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),',
+    "     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]",
+    "    private interface IPropertyStore",
+    "    {",
+    "        uint GetCount(out uint count);",
+    "        uint GetAt(uint index, out PropertyKey key);",
+    "        uint GetValue(ref PropertyKey key, out PropVariant value);",
+    "        uint SetValue(ref PropertyKey key, ref PropVariant value);",
+    "        uint Commit();",
+    "    }",
+    "",
+    '    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]',
+    "    private static extern int SHGetPropertyStoreFromParsingName(",
+    "        string path, IntPtr parent, int flags, ref Guid iid, out IPropertyStore store);",
+    "",
+    "    public static void Set(string path, string appId)",
+    "    {",
+    '        Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");',
+    "        IPropertyStore store;",
+    "        int hr = SHGetPropertyStoreFromParsingName(",
+    "            path, IntPtr.Zero, 2, ref iid, out store);",
+    "        if (hr != 0) { Marshal.ThrowExceptionForHR(hr); }",
+    "        PropertyKey key = new PropertyKey();",
+    '        key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");',
+    "        key.pid = 5;",
+    "        PropVariant value = new PropVariant();",
+    "        value.vt = 31;",
+    "        value.pointer = Marshal.StringToCoTaskMemUni(appId);",
+    "        try { store.SetValue(ref key, ref value); store.Commit(); }",
+    "        finally { Marshal.FreeCoTaskMem(value.pointer); }",
+    "    }",
+    "}",
+    "'@",
+    "[AumidLink]::Set($env:MAGANGKIT_LNK, $env:MAGANGKIT_AUMID)",
+]
+
+_AUMID_SCRIPT = "\n".join(["$ErrorActionPreference = 'Stop'", *_AUMID_SCRIPT_LINES])
+
+_CREATE_SCRIPT = "\n".join(
     [
         "$ErrorActionPreference = 'Stop'",
         "$shell = New-Object -ComObject WScript.Shell",
@@ -40,56 +95,7 @@ _REGISTER_SCRIPT = "\n".join(
         "$shortcut.Description = 'MagangKit'",
         "if (Test-Path $env:MAGANGKIT_ICON) { $shortcut.IconLocation = $env:MAGANGKIT_ICON }",
         "$shortcut.Save()",
-        "Add-Type -TypeDefinition @'",
-        "using System;",
-        "using System.Runtime.InteropServices;",
-        "",
-        "public static class AumidLink",
-        "{",
-        "    [StructLayout(LayoutKind.Sequential, Pack = 4)]",
-        "    private struct PropertyKey { public Guid fmtid; public int pid; }",
-        "",
-        "    [StructLayout(LayoutKind.Explicit)]",
-        "    private struct PropVariant",
-        "    {",
-        "        [FieldOffset(0)] public ushort vt;",
-        "        [FieldOffset(8)] public IntPtr pointer;",
-        "    }",
-        "",
-        '    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),',
-        "     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]",
-        "    private interface IPropertyStore",
-        "    {",
-        "        uint GetCount(out uint count);",
-        "        uint GetAt(uint index, out PropertyKey key);",
-        "        uint GetValue(ref PropertyKey key, out PropVariant value);",
-        "        uint SetValue(ref PropertyKey key, ref PropVariant value);",
-        "        uint Commit();",
-        "    }",
-        "",
-        '    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]',
-        "    private static extern int SHGetPropertyStoreFromParsingName(",
-        "        string path, IntPtr parent, int flags, ref Guid iid, out IPropertyStore store);",
-        "",
-        "    public static void Set(string path, string appId)",
-        "    {",
-        '        Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");',
-        "        IPropertyStore store;",
-        "        int hr = SHGetPropertyStoreFromParsingName(",
-        "            path, IntPtr.Zero, 2, ref iid, out store);",
-        "        if (hr != 0) { Marshal.ThrowExceptionForHR(hr); }",
-        "        PropertyKey key = new PropertyKey();",
-        '        key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");',
-        "        key.pid = 5;",
-        "        PropVariant value = new PropVariant();",
-        "        value.vt = 31;",
-        "        value.pointer = Marshal.StringToCoTaskMemUni(appId);",
-        "        try { store.SetValue(ref key, ref value); store.Commit(); }",
-        "        finally { Marshal.FreeCoTaskMem(value.pointer); }",
-        "    }",
-        "}",
-        "'@",
-        "[AumidLink]::Set($env:MAGANGKIT_LNK, $env:MAGANGKIT_AUMID)",
+        *_AUMID_SCRIPT_LINES,
     ]
 )
 
@@ -189,23 +195,17 @@ def _shortcut_path() -> Path | None:
     return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "MagangKit.lnk"
 
 
-def _ensure_registered() -> bool:
-    """Create the Start Menu shortcut that gives the toast its own app id.
+def _run_script(script: str, shortcut: Path) -> bool:
+    """Run one registration script without opening a console window.
+
+    Args:
+        script: PowerShell script to run.
+        shortcut: Shortcut the script operates on.
 
     Returns:
-        ``True`` when the shortcut exists after the attempt, ``False`` when the
-        registration script could not create it.
+        ``True`` when PowerShell exited cleanly, ``False`` otherwise.
     """
-    global _registered
-    if _registered:
-        return True
-    shortcut = _shortcut_path()
-    if shortcut is None:
-        return False
-    if shortcut.is_file():
-        _registered = True
-        return True
-    encoded = base64.b64encode(_REGISTER_SCRIPT.encode("utf-16-le")).decode("ascii")
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
     args = ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
     env = {
         "MAGANGKIT_AUMID": _AUMID,
@@ -220,7 +220,28 @@ def _ensure_registered() -> bool:
     if result.returncode != 0:
         log(f"[WARN] Registrasi notifikasi Windows gagal: {result.stderr.strip()}")
         return False
-    _registered = shortcut.is_file()
+    return True
+
+
+def _ensure_registered() -> bool:
+    """Give the toast its own app id through the Start Menu shortcut.
+
+    An existing shortcut, such as the one the installer creates, only has its
+    ``AppUserModelID`` property set so its target is never rewritten. A missing
+    shortcut is created first, then tagged with the same app id.
+
+    Returns:
+        ``True`` when the shortcut carries the app id after the attempt,
+        ``False`` when the registration script could not run.
+    """
+    global _registered
+    if _registered:
+        return True
+    shortcut = _shortcut_path()
+    if shortcut is None:
+        return False
+    script = _AUMID_SCRIPT if shortcut.is_file() else _CREATE_SCRIPT
+    _registered = _run_script(script, shortcut)
     return _registered
 
 

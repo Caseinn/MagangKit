@@ -1,5 +1,6 @@
 """Tests for the Windows toast helper."""
 
+import base64
 from pathlib import Path
 
 import app.utils.toast as toast
@@ -44,16 +45,25 @@ def test_toast_xml_skips_missing_logo(monkeypatch):
     assert "appLogoOverride" not in xml
 
 
-def test_ensure_registered_reuses_existing_shortcut(monkeypatch, tmp_path):
+def _decoded_script(args):
+    encoded = args[args.index("-EncodedCommand") + 1]
+    return base64.b64decode(encoded).decode("utf-16-le")
+
+
+def test_ensure_registered_tags_existing_shortcut_without_recreating(monkeypatch, tmp_path):
     monkeypatch.setenv("APPDATA", str(tmp_path))
     shortcut = tmp_path / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "MagangKit.lnk"
     shortcut.parent.mkdir(parents=True)
     shortcut.write_text("", encoding="utf-8")
     monkeypatch.setattr(toast, "_registered", False)
-    calls = []
-    monkeypatch.setattr(toast, "_run", lambda args, env: calls.append(env))
+    seen = []
+    monkeypatch.setattr(
+        toast, "_run", lambda args, env: seen.append(_decoded_script(args)) or _Result()
+    )
     assert toast._ensure_registered() is True
-    assert calls == []
+    assert len(seen) == 1
+    assert "CreateShortcut" not in seen[0]
+    assert "[AumidLink]::Set" in seen[0]
 
 
 def test_ensure_registered_creates_shortcut(monkeypatch, tmp_path):
